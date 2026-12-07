@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 
 namespace Singularity.Apps.Tour {
 
@@ -12,7 +12,7 @@ namespace Singularity.Apps.Tour {
         private SimpleAction next_action;
         private AgentSetup? agent_setup = null;
 
-        public TourWindow (Gtk.Application app) {
+        public TourWindow (Sit.Application app) {
             Object (application: app, title: _("Tour"));
             set_default_size (860, 700);
 

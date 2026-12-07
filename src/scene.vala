@@ -134,7 +134,7 @@ namespace Singularity.Apps.Tour {
         }
     }
 
-    public class Scene : Gtk.Widget {
+    public class Scene : Sit.Widget {
         private const double W = 640;
         private const double H = 400;
 
@@ -161,12 +161,12 @@ namespace Singularity.Apps.Tour {
             }
             string icon_name = slide.icon != "" ? slide.icon : (kind == "welcome" ? "emblem-singularity" : "");
             if (icon_name != "") {
-                var theme = Gtk.IconTheme.get_for_display (Gdk.Display.get_default ());
-                icon = theme.lookup_icon (icon_name, null, 256, 1, Gtk.TextDirection.NONE, 0);
+                var theme = Sit.IconTheme.get_for_display (Gdk.Display.get_default ());
+                icon = theme.lookup_icon (icon_name, null, 256, 1, Sit.TextDirection.NONE, 0);
             }
             RealDesktop.get_default ().loaded.connect (() => queue_draw ());
             map.connect (() => {
-                var gtk = Gtk.Settings.get_default ();
+                var gtk = Sit.Settings.get_default ();
                 if (gtk != null && !gtk.gtk_enable_animations) return;
                 tick = add_tick_callback ((w, clock) => {
                     this.clock = clock.get_frame_time () / 1000000.0;
@@ -181,13 +181,13 @@ namespace Singularity.Apps.Tour {
             });
         }
 
-        public override void measure (Gtk.Orientation orientation, int for_size, out int minimum, out int natural, out int minimum_baseline, out int natural_baseline) {
+        public override void measure (Sit.Orientation orientation, int for_size, out int minimum, out int natural, out int minimum_baseline, out int natural_baseline) {
             minimum_baseline = natural_baseline = -1;
-            minimum = orientation == Gtk.Orientation.HORIZONTAL ? 240 : 150;
-            natural = orientation == Gtk.Orientation.HORIZONTAL ? (int) W : (int) H;
+            minimum = orientation == Sit.Orientation.HORIZONTAL ? 240 : 150;
+            natural = orientation == Sit.Orientation.HORIZONTAL ? (int) W : (int) H;
         }
 
-        public override void snapshot (Gtk.Snapshot snapshot) {
+        public override void snapshot (Sit.Snapshot snapshot) {
             double width = get_width ();
             double height = get_height ();
             double scale = double.min (width / W, height / H);
