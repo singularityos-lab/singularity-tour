@@ -58,7 +58,7 @@ namespace Singularity.Apps.Tour {
             button.add_css_class ("flat");
             button.hexpand = true;
             button.vexpand = true;
-            button.tooltip_text = _("Open this step of the tour");
+            button.tooltip_text = _("Open in the Tour");
             button.clicked.connect (open_slide);
             append (button);
             map.connect (() => {

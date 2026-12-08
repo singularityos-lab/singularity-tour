@@ -1,7 +1,7 @@
 [Slide]
 Order=70
 Title=Get More Apps
-Body=Store has apps for everything, with their screenshots and the permissions they ask for before you install them.
+Body=Each app lists its screenshots and requested permissions before you install it.
 Scene=store
 Action=app:dev.sinty.store
 ActionLabel=Open Store

@@ -80,9 +80,9 @@ namespace Singularity.Apps.Tour {
                 var welcome = new Singularity.Widgets.WelcomePage ();
                 welcome.app_icon_name = "dev.sinty.tour";
                 welcome.title = _("Tour");
-                welcome.subtitle = _("Your system has no tour to show. Help has guides for the desktop and your apps.");
-                welcome.add_action ("dev.sinty.help", _("Open Help"), _("Guides for the desktop, your apps and your system"), () => run_action ("help:singularity"));
-                welcome.add_action ("user-desktop", _("Close"), _("Start using the desktop"), () => close ());
+                welcome.subtitle = _("No tour on this system.");
+                welcome.add_action ("dev.sinty.help", _("Open Help"), "", () => run_action ("help:singularity"));
+                welcome.add_action ("user-desktop", _("Close"), "", () => close ());
                 set_content (welcome);
                 return;
             }

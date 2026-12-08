@@ -39,7 +39,7 @@ namespace Singularity.Apps.Tour {
             Object (orientation: Orientation.VERTICAL, spacing: 18);
 
             var model = new PreferencesGroup (_("Model"),
-                _("Nothing leaves this computer until you choose a model. This Computer keeps everything here."));
+                _("Nothing leaves this computer until you choose a model. This Computer runs locally."));
             provider_row = new SelectionRow (_("Provider"), provider_names (), provider_names ()[0]);
             provider_row.selected.connect (() => provider_changed ());
             model.add_row (provider_row);
@@ -55,7 +55,7 @@ namespace Singularity.Apps.Tour {
             login_btn.clicked.connect (sign_in);
             login_row.add_suffix (login_btn);
             model.add_row (login_row);
-            check_row = new ActionRow (_("Check the Model"), _("Sends one short real request and waits for the answer"));
+            check_row = new ActionRow (_("Check the Model"), _("Sends one short request"));
             spinner = new Spinner ();
             spinner.visible = false;
             check_row.add_suffix (spinner);
@@ -75,7 +75,7 @@ namespace Singularity.Apps.Tour {
             voice_row = new SwitchRow (_("Voice"), _("Listen while Super+Shift+A is held"), true);
             behaviour.add_row (voice_row);
             background_row = new SwitchRow (_("Work in the Background"),
-                _("Finish tasks while you use other apps. It still asks before anything that cannot be undone."), false);
+                _("Tasks continue while you use other apps. Irreversible actions still ask first."), false);
             behaviour.add_row (background_row);
             append (behaviour);
 
@@ -133,7 +133,7 @@ namespace Singularity.Apps.Tour {
 
         private void reset () {
             if (running != null) running.cancel ();
-            check_row.subtitle = _("Sends one short real request and waits for the answer");
+            check_row.subtitle = _("Sends one short request");
             if (verified) {
                 verified = false;
                 verified_changed ();
@@ -171,7 +171,7 @@ namespace Singularity.Apps.Tour {
                     return;
                 }
                 if (!(yield store_key (p, key))) {
-                    check_row.subtitle = _("The keyring refused the key");
+                    check_row.subtitle = _("The keyring rejected the key");
                     return;
                 }
             }
@@ -180,7 +180,7 @@ namespace Singularity.Apps.Tour {
             check_btn.sensitive = false;
             spinner.visible = true;
             spinner.spinning = true;
-            check_row.subtitle = _("Waiting for the answer");
+            check_row.subtitle = _("Waiting for a reply");
             string[] argv = { BINARY, "check", "--provider", p };
             if (m != "") {
                 argv += "--model";
@@ -204,7 +204,7 @@ namespace Singularity.Apps.Tour {
                     if (message.has_prefix ("sinty: ")) message = message.substring (7);
                 }
             } catch (Error e) {
-                message = timed_out ? _("No answer in two minutes") : e.message;
+                message = timed_out ? _("No reply after two minutes") : e.message;
             }
             if (!timed_out) Source.remove (timer);
             spinner.spinning = false;
@@ -213,10 +213,10 @@ namespace Singularity.Apps.Tour {
             if (running == cancel) running = null;
             if (cancel.is_cancelled () && !timed_out) return;
             if (!ok) {
-                check_row.subtitle = message != "" ? _("Not working: %s").printf (message) : _("Not working: no answer");
+                check_row.subtitle = message != "" ? _("Failed: %s").printf (message) : _("Failed: no reply");
                 return;
             }
-            check_row.subtitle = _("Working: the model answered");
+            check_row.subtitle = _("Works");
             verified = true;
             save (p, m);
             verified_changed ();
@@ -246,7 +246,7 @@ namespace Singularity.Apps.Tour {
             try {
                 FileUtils.set_contents (config_path (), gen.to_data (null));
             } catch (Error e) {
-                check_row.subtitle = _("Working, but the settings could not be saved: %s").printf (e.message);
+                check_row.subtitle = _("Works, but couldn't save the settings: %s").printf (e.message);
             }
         }
 

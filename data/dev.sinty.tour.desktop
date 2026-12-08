@@ -1,6 +1,6 @@
 [Desktop Entry]
 Name=Tour
-Comment=A short look at how the desktop works
+Comment=Desktop basics
 Exec=singularity-tour
 Icon=dev.sinty.tour
 Terminal=false
