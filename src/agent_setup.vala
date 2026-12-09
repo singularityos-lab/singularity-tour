@@ -32,7 +32,7 @@ namespace Singularity.Apps.Tour {
         }
 
         public static string config_path () {
-            return Path.build_filename (Environment.get_user_config_dir (), "sinty-agent", "config.json");
+            return GLib.Path.build_filename (Environment.get_user_config_dir (), "sinty-agent", "config.json");
         }
 
         public AgentSetup () {
@@ -242,7 +242,7 @@ namespace Singularity.Apps.Tour {
             var gen = new Json.Generator ();
             gen.set_root (node);
             gen.pretty = true;
-            DirUtils.create_with_parents (Path.get_dirname (config_path ()), 0700);
+            DirUtils.create_with_parents (GLib.Path.get_dirname (config_path ()), 0700);
             try {
                 FileUtils.set_contents (config_path (), gen.to_data (null));
             } catch (Error e) {

@@ -45,15 +45,15 @@ namespace Singularity.Apps.Tour {
 
             var keys = new EventControllerKey ();
             keys.key_pressed.connect ((keyval, code, state) => {
-                if (keyval == Gdk.Key.Right || keyval == Gdk.Key.Page_Down) {
+                if (keyval == Sit.Key.Right || keyval == Sit.Key.Page_Down) {
                     if (current < slides.size - 1) go (current + 1);
                     return true;
                 }
-                if (keyval == Gdk.Key.Left || keyval == Gdk.Key.Page_Up) {
+                if (keyval == Sit.Key.Left || keyval == Sit.Key.Page_Up) {
                     go (current - 1);
                     return true;
                 }
-                if (keyval == Gdk.Key.Escape) {
+                if (keyval == Sit.Key.Escape) {
                     close ();
                     return true;
                 }

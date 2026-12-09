@@ -23,7 +23,7 @@ namespace Singularity.Apps.Tour {
             load.begin ();
         }
 
-        private static Cairo.ImageSurface? to_surface (Gdk.Texture tex) {
+        private static Cairo.ImageSurface? to_surface (Sit.Texture tex) {
             var surf = new Cairo.ImageSurface (Cairo.Format.ARGB32, tex.width, tex.height);
             surf.flush ();
             unowned uchar[] data = surf.get_data ();
@@ -63,7 +63,7 @@ namespace Singularity.Apps.Tour {
             public Cairo.ImageSurface? wallpaper;
         }
 
-        private static Cairo.ImageSurface cover (Gdk.Texture tex) {
+        private static Cairo.ImageSurface cover (Sit.Texture tex) {
             double k = double.max (1280.0 / tex.width, 800.0 / tex.height);
             var big = to_surface (tex);
             var small = new Cairo.ImageSurface (Cairo.Format.ARGB32, 1280, 800);
@@ -81,12 +81,12 @@ namespace Singularity.Apps.Tour {
             try {
                 string p = shell.snapshot_component ("panel");
                 if (p != "") {
-                    shots.panel = to_surface (Gdk.Texture.from_filename (p));
+                    shots.panel = to_surface (Sit.Texture.from_filename (p));
                     FileUtils.remove (p);
                 }
                 string d = shell.snapshot_component ("dock");
                 if (d != "") {
-                    shots.dock = crop (to_surface (Gdk.Texture.from_filename (d)));
+                    shots.dock = crop (to_surface (Sit.Texture.from_filename (d)));
                     FileUtils.remove (d);
                 }
             } catch (Error e) {
@@ -96,7 +96,7 @@ namespace Singularity.Apps.Tour {
             try {
                 string b = shell.snapshot_component ("background");
                 if (b != "") {
-                    var tex = Gdk.Texture.from_filename (b);
+                    var tex = Sit.Texture.from_filename (b);
                     FileUtils.remove (b);
                     shots.wallpaper = cover (tex);
                 }
@@ -120,10 +120,10 @@ namespace Singularity.Apps.Tour {
             wallpaper = shots.wallpaper;
             if (panel != null) {
                 int scale = 1;
-                var display = Gdk.Display.get_default ();
+                var display = Sit.Display.get_default ();
                 var monitors = display.get_monitors ();
                 if (monitors.get_n_items () > 0) {
-                    var mon = (Gdk.Monitor) monitors.get_item (0);
+                    var mon = (Sit.Monitor) monitors.get_item (0);
                     scale = mon.scale_factor;
                     screen_width = mon.geometry.width;
                 }
@@ -139,8 +139,8 @@ namespace Singularity.Apps.Tour {
         private const double H = 400;
 
         private string kind;
-        private Gdk.Texture? texture = null;
-        private Gdk.Paintable? icon = null;
+        private Sit.Texture? texture = null;
+        private Sit.Paintable? icon = null;
         private double phase = 0;
         private double clock = 0;
         private double bar_h = 20;
@@ -155,19 +155,19 @@ namespace Singularity.Apps.Tour {
             add_css_class ("tour-scene");
             if (slide.image != "") {
                 try {
-                    texture = Gdk.Texture.from_filename (slide.image);
+                    texture = Sit.Texture.from_filename (slide.image);
                 } catch (Error e) {
                 }
             }
             string icon_name = slide.icon != "" ? slide.icon : (kind == "welcome" ? "emblem-singularity" : "");
             if (icon_name != "") {
-                var theme = Sit.IconTheme.get_for_display (Gdk.Display.get_default ());
+                var theme = Sit.IconTheme.get_for_display (Sit.Display.get_default ());
                 icon = theme.lookup_icon (icon_name, null, 256, 1, Sit.TextDirection.NONE, 0);
             }
             RealDesktop.get_default ().loaded.connect (() => queue_draw ());
             map.connect (() => {
                 var gtk = Sit.Settings.get_default ();
-                if (gtk != null && !gtk.gtk_enable_animations) return;
+                if (gtk != null && !gtk.sit_enable_animations) return;
                 tick = add_tick_callback ((w, clock) => {
                     this.clock = clock.get_frame_time () / 1000000.0;
                     phase = this.clock % 2.4 / 2.4;
@@ -194,8 +194,8 @@ namespace Singularity.Apps.Tour {
             double dx = (width - W * scale) / 2;
             double dy = (height - H * scale) / 2;
             var bounds = Graphene.Rect ().init ((float) dx, (float) dy, (float) (W * scale), (float) (H * scale));
-            var rounded = Gsk.RoundedRect ().init_from_rect (bounds, (float) (18 * scale));
-            var shadow_color = Gdk.RGBA () { red = 0, green = 0, blue = 0, alpha = 0.28f };
+            var rounded = Sit.RoundedRect ().init_from_rect (bounds, (float) (18 * scale));
+            var shadow_color = Sit.RGBA () { red = 0, green = 0, blue = 0, alpha = 0.28f };
             snapshot.append_outset_shadow (rounded, shadow_color, 0, (float) (12 * scale), 0, (float) (30 * scale));
             snapshot.push_rounded_clip (rounded);
             if (texture != null) {
@@ -221,7 +221,7 @@ namespace Singularity.Apps.Tour {
             snapshot.pop ();
         }
 
-        private Gdk.RGBA accent () {
+        private Sit.RGBA accent () {
             return get_color ();
         }
 

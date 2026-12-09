@@ -150,7 +150,7 @@ namespace Singularity.Apps.Tour {
     public static Object singularity_tour_widget_new () {
         try {
             string exe = FileUtils.read_link ("/proc/self/exe");
-            Intl.bindtextdomain ("singularity-tour", Path.build_filename (Path.get_dirname (Path.get_dirname (exe)), "share", "locale"));
+            Intl.bindtextdomain ("singularity-tour", GLib.Path.build_filename (GLib.Path.get_dirname (GLib.Path.get_dirname (exe)), "share", "locale"));
             Intl.bind_textdomain_codeset ("singularity-tour", "UTF-8");
         } catch (Error e) {
         }
