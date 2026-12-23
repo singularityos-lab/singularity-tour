@@ -1,0 +1,1455 @@
+package main
+
+import reals
+import sinty
+import sinty.collections as col
+import sinty.numeric as math
+import sit
+import std.format
+import std.text
+import texts
+
+fn sceneWidth() f64 { 640.0 }
+
+fn sceneHeight() f64 { 400.0 }
+
+/// The seconds one of the three short stories of a scene lasts.
+fn storySeconds() f64 { 4.5 }
+
+fn ease(value f64) f64 {
+    const t = reals.Clamped(value, 0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// How far t is between a and b, starting and ending slowly.
+fn span(t f64, a f64, b f64) f64 { ease((t - a) / (b - a)) }
+
+fn pick(values [i32], position i32) u32 {
+    var index = 0
+    for value in values {
+        if index == position {
+            const color = u32.From(value) else { 0 }
+            return color
+        }
+        index += 1
+    }
+    0
+}
+
+fn pickReal(values [f64], position i32) f64 {
+    var index = 0
+    for value in values {
+        if index == position return value
+        index += 1
+    }
+    0.0
+}
+
+fn pickText(values [String], position i32) String {
+    var index = 0
+    for value in values {
+        if index == position return text.Copy(value)
+        index += 1
+    }
+    ""
+}
+
+fn characterCount(value String) i32 {
+    var count = 0
+    var index u64 = 0
+    while index < text.ByteLen(value) {
+        const width = texts.RuneAt(value, index).Width
+        index += width
+        count += 1
+    }
+    count
+}
+
+/// The first whole number of characters of a text.
+fn firstCharacters(value String, amount f64) String {
+    var left = math.IntOf(reals.Whole(amount))
+    var index u64 = 0
+    while left > 0 && index < text.ByteLen(value) {
+        const width = texts.RuneAt(value, index).Width
+        index += width
+        left -= 1
+    }
+    texts.Slice(value, 0, index)
+}
+
+fn labelLayout(cr sit.Canvas, value String, size f64, bold bool) sit.Layout {
+    var layout = sit.CreateLayout(cr)
+    var font = sit.ParseFontDescription("Sans")
+    font.SetAbsoluteSize(size * math.Real(sit.PangoScale()))
+    if bold { font.SetWeight(.Bold) }
+    layout.SetFontDescription(font)
+    layout.SetText(value)
+    layout
+}
+
+struct story {
+    Index i32
+    Progress f64
+}
+
+/// Draws one frame of a scene on a canvas of 640 by 400.
+struct scenePainter {
+    kind String
+    accent sit.Rgba
+    phase f64
+    clock f64
+    barH f64
+    dockX f64
+    dockY f64
+    dockW f64
+    dockH f64
+
+    fn paint(&self, cr sit.Canvas) void {
+        if self.kind == "welcome" {
+            self.glowBackground(cr)
+            self.orbit(cr)
+            return
+        }
+        if self.kind == "top-bar" {
+            self.desktop(cr, "Files")
+            if hasShot(.Panel) {
+                self.window(cr, 170.0, self.barH + 150.0, 300.0, 150.0, "files")
+                self.highlight(cr, 2.0, 1.0, sceneWidth() - 4.0, self.barH - 2.0, self.barH / 2.0)
+                self.realBarLenses(cr)
+                return
+            }
+            self.window(cr, 70.0, 50.0, 380.0, 250.0, "files")
+            self.highlight(cr, 6.0, 3.0, 628.0, 14.0, 7.0)
+            self.calendarCard(cr)
+            return
+        }
+        if self.kind == "launcher" {
+            self.desktop(cr, "")
+            self.launcher(cr)
+            self.highlight(cr, 190.0, 36.0, 260.0, 26.0, 13.0)
+            return
+        }
+        if self.kind == "dock" {
+            self.desktop(cr, "Files")
+            self.window(cr, 90.0, self.barH + 26.0, 400.0, 200.0, "files")
+            self.highlight(cr, self.dockX - 4.0, self.dockY - 4.0, self.dockW + 8.0, self.dockH + 8.0, 14.0)
+            self.realDockLens(cr)
+            return
+        }
+        if self.kind == "windows" {
+            self.desktop(cr, "Files")
+            self.window(cr, 4.0, 24.0, 314.0, 326.0, "files")
+            self.window(cr, 322.0, 24.0, 314.0, 326.0, "write")
+            self.snapHint(cr)
+            return
+        }
+        if self.kind == "workspaces" {
+            self.overview(cr)
+            return
+        }
+        if self.kind == "store" {
+            self.desktop(cr, "Store")
+            self.window(cr, 70.0, 38.0, 500.0, 300.0, "store")
+            return
+        }
+        if self.kind == "settings" {
+            self.desktop(cr, "")
+            self.window(cr, 40.0, 52.0, 330.0, 230.0, "write")
+            self.settingsPanel(cr)
+            self.highlight(cr, 392.0, 26.0, 240.0, 318.0, 16.0)
+            return
+        }
+        if self.kind == "help" {
+            self.desktop(cr, "Help")
+            self.window(cr, 70.0, 38.0, 500.0, 300.0, "help")
+            return
+        }
+        if self.kind == "ai-off" {
+            self.aiOff(cr)
+            return
+        }
+        if self.kind == "ai-desk" {
+            self.aiDesk(cr)
+            return
+        }
+        if self.kind == "ai-reach" {
+            self.aiReach(cr)
+            return
+        }
+        if self.kind == "assistant" {
+            self.desktop(cr, "Notes")
+            self.window(cr, 40.0, 70.0, 300.0, 250.0, "write")
+            self.assistant(cr)
+            self.highlight(cr, 352.0, 30.0, 268.0, 222.0, 14.0)
+            return
+        }
+        self.glowBackground(cr)
+        if self.kind == "done" { self.done(cr) }
+    }
+
+    fn vignette(self) story {
+        const c = self.clock / storySeconds()
+        const whole = reals.Floor(c)
+        story { Index = math.IntOf(reals.Whole(whole) % 3) Progress = c - whole }
+    }
+
+    fn rrect(self, cr sit.Canvas, x f64, y f64, w f64, h f64, radius f64) void {
+        const r = reals.Smaller(radius, reals.Smaller(w, h) / 2.0)
+        cr.NewSubPath()
+        cr.Arc(x + w - r, y + r, r, -math.Pi() / 2.0, 0.0)
+        cr.Arc(x + w - r, y + h - r, r, 0.0, math.Pi() / 2.0)
+        cr.Arc(x + r, y + h - r, r, math.Pi() / 2.0, math.Pi())
+        cr.Arc(x + r, y + r, r, math.Pi(), 3.0 * math.Pi() / 2.0)
+        cr.ClosePath()
+    }
+
+    fn rgb(self, cr sit.Canvas, hex u32, alpha f64) void {
+        discard self
+        cr.SetSourceRgba(
+            f64.From((hex / 65536) % 256) / 255.0,
+            f64.From((hex / 256) % 256) / 255.0,
+            f64.From(hex % 256) / 255.0,
+            alpha
+        )
+    }
+
+    fn setAccent(self, cr sit.Canvas, alpha f64) void {
+        const a = self.accent
+        cr.SetSourceRgba(a.Red, a.Green, a.Blue, a.Alpha * alpha)
+    }
+
+    fn pill(self, cr sit.Canvas, x f64, y f64, w f64, h f64, hex u32, alpha f64) void {
+        self.rrect(cr, x, y, w, h, h / 2.0)
+        self.rgb(cr, hex, alpha)
+        cr.Fill()
+    }
+
+    fn write(self, cr sit.Canvas, s String, x f64, y f64, size f64, hex u32, alpha f64, bold bool, center bool, right bool) void {
+        var layout = labelLayout(cr, s, size, bold)
+        const extent = layout.PixelSize()
+        const width = math.Real(extent.Width)
+        var left = x
+        if center { left = x - width / 2.0 }
+        if right { left = x - width }
+        cr.MoveTo(left, y - math.Real(extent.Height) / 2.0)
+        self.rgb(cr, hex, alpha)
+        sit.ShowLayout(cr, &layout)
+    }
+
+    fn glowBackground(self, cr sit.Canvas) void {
+        self.rgb(cr, 0x0e0f12, 1.0)
+        cr.Paint()
+        const a = self.accent
+        const g = sit.NewRadialGradient(sceneWidth() / 2.0, sceneHeight() / 2.0, 10.0, sceneWidth() / 2.0, sceneHeight() / 2.0, 300.0)
+        g.AddColorStopRgba(0.0, a.Red, a.Green, a.Blue, 0.55)
+        g.AddColorStopRgba(0.45, a.Red, a.Green, a.Blue, 0.16)
+        g.AddColorStopRgba(1.0, a.Red, a.Green, a.Blue, 0.0)
+        cr.SetSource(g)
+        cr.Paint()
+    }
+
+    fn orbit(self, cr sit.Canvas) void {
+        cr.Save()
+        cr.Translate(sceneWidth() / 2.0, sceneHeight() / 2.0)
+        for i in [0, 1, 2] {
+            cr.Save()
+            cr.Rotate(-0.35 + math.Real(i) * 0.35)
+            cr.Scale(1.0, 0.34)
+            cr.Arc(0.0, 0.0, 150.0 + math.Real(i) * 26.0, 0.0, 2.0 * math.Pi())
+            cr.Restore()
+            self.setAccent(cr, 0.5 - math.Real(i) * 0.14)
+            cr.SetLineWidth(1.6)
+            cr.Stroke()
+        }
+        const t = self.phase * 2.0 * math.Pi()
+        cr.Save()
+        cr.Rotate(-0.35)
+        const px = 150.0 * math.Cos(t)
+        const py = 150.0 * 0.34 * math.Sin(t)
+        cr.Arc(px, py, 4.5, 0.0, 2.0 * math.Pi())
+        self.rgb(cr, 0xffffff, 0.95)
+        cr.Fill()
+        cr.Restore()
+        cr.Restore()
+    }
+
+    fn desktop(&self, cr sit.Canvas, app String) void {
+        if hasShot(.Wallpaper) {
+            cr.Save()
+            cr.Scale(sceneWidth() / 1280.0, sceneHeight() / 800.0)
+            setShotSource(cr, .Wallpaper, 0.0, 0.0)
+            cr.Paint()
+            cr.Restore()
+        } else {
+            self.desktopBackground(cr)
+        }
+        const panel = shotSize(.Panel)
+        if panel.Known {
+            const s = sceneWidth() / panel.Width
+            self.barH = panel.Height * s
+            cr.Save()
+            cr.Scale(s, s)
+            setShotSource(cr, .Panel, 0.0, 0.0)
+            cr.GetSource().SetFilter(.Good)
+            cr.Paint()
+            cr.Restore()
+        } else {
+            self.barH = 20.0
+            self.mockBar(cr, app)
+        }
+        self.dock(cr)
+    }
+
+    fn desktopBackground(self, cr sit.Canvas) void {
+        self.rgb(cr, 0x0c0d10, 1.0)
+        cr.Paint()
+        cr.MoveTo(0.0, 300.0)
+        cr.CurveTo(180.0, 250.0, 300.0, 130.0, 640.0, 180.0)
+        cr.LineTo(640.0, 400.0)
+        cr.LineTo(0.0, 400.0)
+        cr.ClosePath()
+        self.rgb(cr, 0x1a1b1f, 1.0)
+        cr.Fill()
+        cr.Arc(sceneWidth() / 2.0, 196.0, 30.0, 0.0, 2.0 * math.Pi())
+        self.rgb(cr, 0xffffff, 0.16)
+        cr.SetLineWidth(9.0)
+        cr.Stroke()
+    }
+
+    fn mockBar(self, cr sit.Canvas, app String) void {
+        self.rgb(cr, 0x000000, 1.0)
+        cr.Rectangle(0.0, 0.0, sceneWidth(), 20.0)
+        cr.Fill()
+        cr.Arc(14.0, 10.0, 5.5, 0.0, 2.0 * math.Pi())
+        self.rgb(cr, 0xffffff, 0.92)
+        cr.SetLineWidth(1.8)
+        cr.Stroke()
+        if app != "" {
+            self.write(cr, app, 28.0, 10.0, 8.5, 0xffffff, 0.95, true, false, false)
+            self.pill(cr, 64.0, 8.0, 18.0, 4.0, 0xffffff, 0.55)
+            self.pill(cr, 88.0, 8.0, 22.0, 4.0, 0xffffff, 0.55)
+            self.pill(cr, 116.0, 8.0, 26.0, 4.0, 0xffffff, 0.55)
+        }
+        for i in [0, 1, 2] {
+            self.rrect(cr, 520.0 + math.Real(i) * 15.0, 6.0, 8.0, 8.0, 2.0)
+            self.rgb(cr, 0xffffff, 0.8)
+            cr.Fill()
+        }
+        self.write(cr, "Sat 11:02", 630.0, 10.0, 8.5, 0xffffff, 0.95, true, false, true)
+    }
+
+    fn dock(&self, cr sit.Canvas) void {
+        const shot = shotSize(.Dock)
+        const screen = screenMetrics()
+        if shot.Known && screen.Width > 0.0 {
+            const s = sceneWidth() / (screen.Width * screen.PanelScale)
+            self.dockW = shot.Width * s
+            self.dockH = shot.Height * s
+            self.dockX = (sceneWidth() - self.dockW) / 2.0
+            self.dockY = sceneHeight() - self.dockH - 10.0 * sceneWidth() / screen.Width
+            cr.Save()
+            cr.Translate(self.dockX, self.dockY)
+            cr.Scale(s, s)
+            setShotSource(cr, .Dock, 0.0, 0.0)
+            cr.GetSource().SetFilter(.Good)
+            cr.Paint()
+            cr.Restore()
+            return
+        }
+        self.dockX = 195.0
+        self.dockY = 354.0
+        self.dockW = 250.0
+        self.dockH = 34.0
+        self.rrect(cr, 195.0, 354.0, 250.0, 34.0, 12.0)
+        self.rgb(cr, 0x1c1d21, 0.96)
+        cr.FillPreserve()
+        self.rgb(cr, 0xffffff, 0.1)
+        cr.SetLineWidth(1.0)
+        cr.Stroke()
+        const colors = [0xe8e8ea, 0x1aa3c4, 0xc2386b, 0x2b2b30, 0x3a5bd6, 0xf2f2f2, 0x39404c]
+        for i in [0, 1, 2, 3, 4, 5, 6] {
+            const x = 207.0 + math.Real(i) * 33.0
+            self.rrect(cr, x, 360.0, 22.0, 22.0, 6.0)
+            self.rgb(cr, pick(colors, i), 1.0)
+            cr.Fill()
+            if i == 3 {
+                cr.Arc(x + 11.0, 371.0, 6.0, 0.0, 2.0 * math.Pi())
+                self.rgb(cr, 0x7b3fe4, 1.0)
+                cr.Fill()
+            }
+        }
+        cr.Arc(207.0 + 33.0 + 11.0, 386.0, 1.6, 0.0, 2.0 * math.Pi())
+        self.rgb(cr, 0xffffff, 0.9)
+        cr.Fill()
+    }
+
+    fn window(self, cr sit.Canvas, x f64, y f64, w f64, h f64, content String) void {
+        cr.Save()
+        self.rrect(cr, x + 2.0, y + 6.0, w, h, 12.0)
+        self.rgb(cr, 0x000000, 0.35)
+        cr.Fill()
+        self.rrect(cr, x, y, w, h, 12.0)
+        cr.Clip()
+        self.rgb(cr, 0xf5f5f7, 1.0)
+        cr.Paint()
+        const side = 0.0 if content == "write" || content == "blank" else reals.Smaller(110.0, w * 0.3)
+        if side > 0.0 {
+            cr.Rectangle(x, y, side, h)
+            self.rgb(cr, 0xe4e9f1, 1.0)
+            cr.Fill()
+        }
+        for i in [0, 1, 2] {
+            cr.Arc(x + w - 16.0 - math.Real(i) * 19.0, y + 16.0, 7.0, 0.0, 2.0 * math.Pi())
+            self.setAccent(cr, 0.22)
+            cr.Fill()
+        }
+        if content == "files" {
+            for i in [0, 1, 2, 3] {
+                if i == 1 {
+                    self.rrect(cr, x + 8.0, y + 36.0 + math.Real(i) * 20.0, side - 16.0, 16.0, 6.0)
+                    self.setAccent(cr, 0.2)
+                    cr.Fill()
+                }
+                self.pill(cr, x + 16.0, y + 42.0 + math.Real(i) * 20.0, 12.0, 5.0, 0x5a6270, 0.7)
+                self.pill(cr, x + 34.0, y + 42.0 + math.Real(i) * 20.0, 40.0, 5.0, 0x2b2f36, 0.55)
+            }
+            for i in [0, 1, 2, 3, 4, 5] {
+                const rx = x + side + 16.0
+                const ry = y + 52.0 + math.Real(i) * 24.0
+                if ry > y + h - 20.0 { break }
+                self.rrect(cr, rx, ry, 14.0, 11.0, 3.0)
+                self.rgb(cr, 0x4a90d9, 0.9)
+                cr.Fill()
+                self.pill(cr, rx + 22.0, ry + 3.0, 70.0, 5.0, 0x2b2f36, 0.6)
+                self.pill(cr, x + w - 90.0, ry + 3.0, 60.0, 5.0, 0x2b2f36, 0.25)
+            }
+        }
+        if content == "write" {
+            self.rrect(cr, x + w * 0.16, y + 40.0, w * 0.68, h - 40.0, 4.0)
+            self.rgb(cr, 0xffffff, 1.0)
+            cr.Fill()
+            self.pill(cr, x + w * 0.22, y + 62.0, w * 0.34, 8.0, 0x1d1f24, 0.85)
+            for i in [0, 1, 2, 3, 4, 5, 6, 7, 8] {
+                const ly = y + 86.0 + math.Real(i) * 16.0
+                if ly > y + h - 12.0 { break }
+                const lw = w * 0.3 if i % 4 == 3 else w * 0.54
+                self.pill(cr, x + w * 0.22, ly, lw, 5.0, 0x2b2f36, 0.4)
+            }
+        }
+        if content == "store" {
+            for i in [0, 1, 2, 3, 4] {
+                if i == 0 {
+                    self.rrect(cr, x + 8.0, y + 36.0, side - 16.0, 16.0, 6.0)
+                    self.setAccent(cr, 0.2)
+                    cr.Fill()
+                }
+                self.pill(cr, x + 16.0, y + 42.0 + math.Real(i) * 20.0, 12.0, 5.0, 0x5a6270, 0.7)
+                self.pill(cr, x + 34.0, y + 42.0 + math.Real(i) * 20.0, 44.0, 5.0, 0x2b2f36, 0.55)
+            }
+            const cx = x + side + 16.0
+            const cw = w - side - 32.0
+            const a = self.accent
+            const g = sit.NewLinearGradient(cx, 0.0, cx + cw, 0.0)
+            g.AddColorStopRgba(0.0, a.Red, a.Green, a.Blue, 1.0)
+            g.AddColorStopRgba(1.0, a.Red * 0.55, a.Green * 0.55, a.Blue * 0.75, 1.0)
+            self.rrect(cr, cx, y + 40.0, cw, 100.0, 12.0)
+            cr.SetSource(g)
+            cr.Fill()
+            self.pill(cr, cx + 20.0, y + 72.0, 120.0, 10.0, 0xffffff, 0.95)
+            self.pill(cr, cx + 20.0, y + 92.0, 170.0, 6.0, 0xffffff, 0.7)
+            self.pill(cr, cx + 20.0, y + 112.0, 46.0, 14.0, 0xffffff, 0.95)
+            const icons = [0xe5534b, 0x2fb67c, 0xf0a531]
+            const card = (cw - 20.0) / 3.0
+            for i in [0, 1, 2] {
+                const kx = cx + math.Real(i) * (card + 10.0)
+                self.rrect(cr, kx, y + 156.0, card, 110.0, 12.0)
+                self.rgb(cr, 0xffffff, 1.0)
+                cr.Fill()
+                self.rrect(cr, kx + 12.0, y + 170.0, 30.0, 30.0, 8.0)
+                self.rgb(cr, pick(icons, i), 1.0)
+                cr.Fill()
+                self.pill(cr, kx + 12.0, y + 212.0, card * 0.55, 6.0, 0x1d1f24, 0.75)
+                self.pill(cr, kx + 12.0, y + 226.0, card * 0.75, 5.0, 0x2b2f36, 0.35)
+                self.rrect(cr, kx + 12.0, y + 242.0, 38.0, 14.0, 7.0)
+                self.setAccent(cr, 1.0)
+                cr.Fill()
+            }
+        }
+        if content == "help" {
+            for i in [0, 1, 2, 3] {
+                if i == 0 {
+                    self.rrect(cr, x + 8.0, y + 36.0, side - 16.0, 16.0, 6.0)
+                    self.setAccent(cr, 0.2)
+                    cr.Fill()
+                }
+                self.pill(cr, x + 16.0, y + 42.0 + math.Real(i) * 20.0, 12.0, 5.0, 0x5a6270, 0.7)
+                self.pill(cr, x + 34.0, y + 42.0 + math.Real(i) * 20.0, 50.0, 5.0, 0x2b2f36, 0.55)
+            }
+            const hx = x + side + 36.0
+            const hw = w - side - 72.0
+            self.pill(cr, hx, y + 46.0, 140.0, 12.0, 0x1d1f24, 0.9)
+            self.pill(cr, hx, y + 70.0, 200.0, 6.0, 0x2b2f36, 0.45)
+            self.rrect(cr, hx, y + 92.0, hw, 150.0, 10.0)
+            self.rgb(cr, 0xffffff, 1.0)
+            cr.FillPreserve()
+            self.rgb(cr, 0x000000, 0.06)
+            cr.SetLineWidth(1.0)
+            cr.Stroke()
+            for i in [0, 1, 2, 3] {
+                const ry = y + 92.0 + math.Real(i) * 37.5
+                if math.Real(i) > 0.0 {
+                    cr.MoveTo(hx, ry)
+                    cr.LineTo(hx + hw, ry)
+                    self.rgb(cr, 0x000000, 0.06)
+                    cr.Stroke()
+                }
+                self.pill(cr, hx + 14.0, ry + 12.0, 90.0 + math.Real(i % 2) * 30.0, 6.0, 0x1d1f24, 0.8)
+                self.pill(cr, hx + 14.0, ry + 24.0, 150.0, 5.0, 0x2b2f36, 0.35)
+                cr.MoveTo(hx + hw - 18.0, ry + 14.0)
+                cr.LineTo(hx + hw - 13.0, ry + 19.0)
+                cr.LineTo(hx + hw - 18.0, ry + 24.0)
+                self.rgb(cr, 0x2b2f36, 0.6)
+                cr.SetLineWidth(1.6)
+                cr.Stroke()
+            }
+        }
+        cr.Restore()
+    }
+
+    fn calendarCard(self, cr sit.Canvas) void {
+        self.rrect(cr, 478.0, 26.0, 156.0, 132.0, 14.0)
+        self.rgb(cr, 0x1c1d21, 0.97)
+        cr.FillPreserve()
+        self.rgb(cr, 0xffffff, 0.1)
+        cr.SetLineWidth(1.0)
+        cr.Stroke()
+        self.pill(cr, 492.0, 40.0, 60.0, 7.0, 0xffffff, 0.9)
+        for r in [0, 1, 2, 3, 4] {
+            for c in [0, 1, 2, 3, 4, 5, 6] {
+                const px = 496.0 + math.Real(c) * 20.0
+                const py = 64.0 + math.Real(r) * 18.0
+                if r == 2 && c == 5 {
+                    cr.Arc(px, py, 7.0, 0.0, 2.0 * math.Pi())
+                    self.setAccent(cr, 1.0)
+                    cr.Fill()
+                }
+                cr.Arc(px, py, 1.8, 0.0, 2.0 * math.Pi())
+                self.rgb(cr, 0xffffff, (1.0 if r == 2 && c == 5 else 0.55))
+                cr.Fill()
+            }
+        }
+    }
+
+    fn launcher(self, cr sit.Canvas) void {
+        cr.Rectangle(0.0, 20.0, sceneWidth(), sceneHeight() - 20.0)
+        self.rgb(cr, 0x1f2229, 0.97)
+        cr.Fill()
+        self.rrect(cr, 190.0, 36.0, 260.0, 26.0, 8.0)
+        self.rgb(cr, 0x2e323a, 1.0)
+        cr.Fill()
+        cr.Arc(204.0, 49.0, 4.5, 0.0, 2.0 * math.Pi())
+        self.rgb(cr, 0xffffff, 0.85)
+        cr.SetLineWidth(1.6)
+        cr.Stroke()
+        cr.MoveTo(207.5, 52.5)
+        cr.LineTo(211.0, 56.0)
+        cr.Stroke()
+        self.write(cr, "fil", 218.0, 49.0, 10.0, 0xffffff, 0.95, false, false, false)
+        cr.Rectangle(234.0, 42.0, 1.2, 14.0)
+        self.setAccent(cr, 1.0)
+        cr.Fill()
+        const colors = [0x1aa3c4, 0xf2f2f4, 0xf2f2f4, 0x39404c]
+        for i in [0, 1, 2, 3] {
+            const cx = 128.0 + math.Real(i) * 128.0
+            const cy = 140.0
+            if i == 0 {
+                self.rrect(cr, cx - 46.0, cy - 36.0, 92.0, 92.0, 14.0)
+                self.rgb(cr, 0xffffff, 0.1)
+                cr.Fill()
+            }
+            self.rrect(cr, cx - 22.0, cy - 22.0, 44.0, 44.0, 10.0)
+            self.rgb(cr, pick(colors, i), 1.0)
+            cr.Fill()
+            if i == 1 || i == 2 {
+                for l in [0, 1, 2, 3] { self.pill(cr, cx - 13.0, cy - 12.0 + math.Real(l) * 7.0, (16.0 if l == 3 else 26.0), 3.0, 0x6b7380, 0.8) }
+            }
+            if i == 3 {
+                cr.Arc(cx, cy, 11.0, 0.0, 2.0 * math.Pi())
+                self.rgb(cr, 0xffffff, 0.85)
+                cr.SetLineWidth(2.5)
+                cr.Stroke()
+            }
+            self.pill(cr, cx - 20.0, cy + 34.0, 40.0, 5.0, 0xffffff, (0.9 if i == 0 else 0.55))
+        }
+    }
+
+    fn assistant(self, cr sit.Canvas) void {
+        const x = 360.0
+        const y = 38.0
+        const w = 252.0
+        self.rrect(cr, x + 2.0, y + 6.0, w, 206.0, 14.0)
+        self.rgb(cr, 0x000000, 0.3)
+        cr.Fill()
+        self.rrect(cr, x, y, w, 206.0, 14.0)
+        self.rgb(cr, 0x1f2229, 0.97)
+        cr.Fill()
+        self.rrect(cr, x + 10.0, y + 10.0, w - 20.0, 26.0, 8.0)
+        self.rgb(cr, 0x2e323a, 1.0)
+        cr.Fill()
+        self.write(cr, "add milk to my shopping list", x + 20.0, y + 23.0, 9.0, 0xffffff, 0.95, false, false, false)
+        const t = 0.5 + 0.5 * math.Sin(self.phase * 2.0 * math.Pi())
+        cr.Rectangle(x + 176.0, y + 16.0, 1.2, 14.0)
+        self.setAccent(cr, t)
+        cr.Fill()
+        for i in [0, 1] {
+            const cy = y + 48.0 + math.Real(i) * 74.0
+            self.rrect(cr, x + 10.0, cy, w - 20.0, 64.0, 10.0)
+            self.rgb(cr, 0xffffff, (0.1 if i == 0 else 0.06))
+            cr.Fill()
+            self.rrect(cr, x + 20.0, cy + 12.0, 28.0, 28.0, 7.0)
+            self.rgb(cr, (0xf0a531 if i == 0 else 0x2fb67c), 1.0)
+            cr.Fill()
+            self.pill(cr, x + 58.0, cy + 16.0, (96.0 if i == 0 else 120.0), 7.0, 0xffffff, 0.9)
+            self.pill(cr, x + 58.0, cy + 30.0, (150.0 if i == 0 else 110.0), 5.0, 0xffffff, 0.5)
+            self.rrect(cr, x + w - 70.0, cy + 40.0, 50.0, 16.0, 8.0)
+            self.setAccent(cr, (1.0 if i == 0 else 0.35))
+            cr.Fill()
+        }
+    }
+
+    fn snapHint(self, cr sit.Canvas) void {
+        const t = 0.5 + 0.5 * math.Sin(self.phase * 2.0 * math.Pi())
+        self.rrect(cr, 4.0, 24.0, 314.0, 326.0, 12.0)
+        self.setAccent(cr, 0.1 + 0.08 * t)
+        cr.FillPreserve()
+        self.setAccent(cr, 0.85)
+        cr.SetLineWidth(2.5)
+        cr.Stroke()
+        const kx = 241.0
+        const ky = 288.0
+        self.rrect(cr, kx - 14.0, ky - 12.0, 186.0, 58.0, 16.0)
+        self.rgb(cr, 0x1c1d21, 0.94)
+        cr.FillPreserve()
+        self.rgb(cr, 0xffffff, 0.12)
+        cr.SetLineWidth(1.0)
+        cr.Stroke()
+        self.keycap(cr, kx, ky, 86.0, "Super")
+        self.write(cr, "+", kx + 100.0, ky + 16.0, 16.0, 0xffffff, 0.9, true, true, false)
+        self.keycap(cr, kx + 114.0, ky, 44.0, "")
+        cr.MoveTo(kx + 114.0 + 30.0, ky + 16.0)
+        cr.LineTo(kx + 114.0 + 14.0, ky + 16.0)
+        cr.MoveTo(kx + 114.0 + 20.0, ky + 10.0)
+        cr.LineTo(kx + 114.0 + 14.0, ky + 16.0)
+        cr.LineTo(kx + 114.0 + 20.0, ky + 22.0)
+        self.rgb(cr, 0x1d1f24, 0.9)
+        cr.SetLineWidth(2.2)
+        cr.SetLineCap(.Round)
+        cr.SetLineJoin(.Round)
+        cr.Stroke()
+    }
+
+    fn keycap(self, cr sit.Canvas, x f64, y f64, w f64, label String) void {
+        self.rrect(cr, x, y + 3.0, w, 32.0, 8.0)
+        self.rgb(cr, 0x9aa0aa, 1.0)
+        cr.Fill()
+        self.rrect(cr, x, y, w, 32.0, 8.0)
+        self.rgb(cr, 0xfafafb, 1.0)
+        cr.Fill()
+        if label != "" { self.write(cr, label, x + w / 2.0, y + 16.0, 12.0, 0x1d1f24, 0.9, true, true, false) }
+    }
+
+    fn overview(&self, cr sit.Canvas) void {
+        self.rgb(cr, 0x14161a, 1.0)
+        cr.Paint()
+        const a = self.accent
+        const g = sit.NewRadialGradient(sceneWidth() / 2.0, 0.0, 20.0, sceneWidth() / 2.0, 0.0, 420.0)
+        g.AddColorStopRgba(0.0, a.Red, a.Green, a.Blue, 0.22)
+        g.AddColorStopRgba(1.0, a.Red, a.Green, a.Blue, 0.0)
+        cr.SetSource(g)
+        cr.Paint()
+        const tw = 132.0
+        const th = 83.0
+        const gap = 18.0
+        const start = (sceneWidth() - (4.0 * tw + 3.0 * gap)) / 2.0
+        const active = math.IntOf(reals.Whole(self.phase * 3.0)) % 3
+        for i in [0, 1, 2, 3] {
+            const x = start + math.Real(i) * (tw + gap)
+            const y = 70.0
+            self.rrect(cr, x, y, tw, th, 10.0)
+            if i == 3 {
+                cr.SetDash([5.0, 4.0], 0.0)
+                self.rgb(cr, 0xffffff, 0.35)
+                cr.SetLineWidth(1.5)
+                cr.Stroke()
+                cr.SetDash([], 0.0)
+                cr.MoveTo(x + tw / 2.0 - 9.0, y + th / 2.0)
+                cr.LineTo(x + tw / 2.0 + 9.0, y + th / 2.0)
+                cr.MoveTo(x + tw / 2.0, y + th / 2.0 - 9.0)
+                cr.LineTo(x + tw / 2.0, y + th / 2.0 + 9.0)
+                self.rgb(cr, 0xffffff, 0.5)
+                cr.SetLineWidth(2.0)
+                cr.Stroke()
+                continue
+            }
+            self.rgb(cr, 0x0c0d10, 1.0)
+            cr.Fill()
+            cr.Save()
+            self.rrect(cr, x, y, tw, th, 10.0)
+            cr.Clip()
+            cr.Translate(x, y)
+            cr.Scale(tw / sceneWidth(), th / sceneHeight())
+            cr.MoveTo(0.0, 300.0)
+            cr.CurveTo(180.0, 250.0, 300.0, 130.0, 640.0, 180.0)
+            cr.LineTo(640.0, 400.0)
+            cr.LineTo(0.0, 400.0)
+            cr.ClosePath()
+            self.rgb(cr, 0x1a1b1f, 1.0)
+            cr.Fill()
+            for k in [0, 1] {
+                if k > i % 2 { break }
+                const index = (i + k) % 3
+                if index == 0 { self.rrect(cr, 60.0, 60.0, 300.0, 220.0, 30.0) }
+                if index == 1 { self.rrect(cr, 280.0, 90.0, 300.0, 240.0, 30.0) }
+                if index == 2 { self.rrect(cr, 120.0, 40.0, 400.0, 280.0, 30.0) }
+                self.rgb(cr, 0xf5f5f7, 1.0)
+                cr.Fill()
+            }
+            cr.Restore()
+            if i == active {
+                self.rrect(cr, x - 3.0, y - 3.0, tw + 6.0, th + 6.0, 12.0)
+                self.setAccent(cr, 1.0)
+                cr.SetLineWidth(2.5)
+                cr.Stroke()
+            }
+        }
+        const bigW = 360.0
+        const bigH = 225.0
+        const bx = (sceneWidth() - bigW) / 2.0
+        const by = 172.0
+        cr.Save()
+        self.rrect(cr, bx, by, bigW, bigH, 16.0)
+        cr.Clip()
+        cr.Translate(bx, by)
+        cr.Scale(bigW / sceneWidth(), bigH / sceneHeight())
+        self.desktop(cr, "")
+        self.window(cr, 60.0, 50.0, 330.0, 240.0, "files")
+        self.window(cr, 250.0, 100.0, 330.0, 220.0, "write")
+        cr.Restore()
+        self.touchpad(cr, 540.0, 300.0)
+    }
+
+    fn touchpad(self, cr sit.Canvas, x f64, y f64) void {
+        self.rrect(cr, x, y, 84.0, 58.0, 10.0)
+        self.rgb(cr, 0xffffff, 0.08)
+        cr.FillPreserve()
+        self.rgb(cr, 0xffffff, 0.25)
+        cr.SetLineWidth(1.2)
+        cr.Stroke()
+        const shift = 12.0 * math.Sin(self.phase * 2.0 * math.Pi())
+        for i in [0, 1, 2] {
+            cr.Arc(x + 30.0 + math.Real(i) * 12.0 + shift, y + 29.0, 4.5, 0.0, 2.0 * math.Pi())
+            self.setAccent(cr, 1.0)
+            cr.Fill()
+        }
+    }
+
+    fn settingsPanel(self, cr sit.Canvas) void {
+        self.rrect(cr, 392.0, 26.0, 240.0, 318.0, 16.0)
+        self.rgb(cr, 0x17181c, 0.97)
+        cr.FillPreserve()
+        self.rgb(cr, 0xffffff, 0.1)
+        cr.SetLineWidth(1.0)
+        cr.Stroke()
+        self.pill(cr, 408.0, 42.0, 70.0, 8.0, 0xffffff, 0.9)
+        const walls = [0x0c0d10, 0x2b3a67, 0x5a3d7a]
+        for i in [0, 1, 2] {
+            self.rrect(cr, 408.0 + math.Real(i) * 72.0, 62.0, 64.0, 42.0, 8.0)
+            self.rgb(cr, pick(walls, i), 1.0)
+            cr.Fill()
+            if i == 0 {
+                self.rrect(cr, 406.0, 60.0, 68.0, 46.0, 10.0)
+                self.setAccent(cr, 1.0)
+                cr.SetLineWidth(2.0)
+                cr.Stroke()
+            }
+        }
+        self.pill(cr, 408.0, 122.0, 56.0, 6.0, 0xffffff, 0.6)
+        const swatches = [0x3584e4, 0x2190a4, 0x3a944a, 0xc88800, 0xed5b00, 0xe62d42, 0xd56199, 0x9141ac]
+        for i in [0, 1, 2, 3, 4, 5, 6, 7] {
+            const sx = 418.0 + math.Real(i) * 27.0
+            cr.Arc(sx, 146.0, 9.0, 0.0, 2.0 * math.Pi())
+            self.rgb(cr, pick(swatches, i), 1.0)
+            cr.Fill()
+        }
+        cr.Arc(418.0 + 7.0 * 27.0, 146.0, 13.0, 0.0, 2.0 * math.Pi())
+        self.setAccent(cr, 1.0)
+        cr.SetLineWidth(2.0)
+        cr.Stroke()
+        self.pill(cr, 408.0, 176.0, 70.0, 6.0, 0xffffff, 0.6)
+        self.rrect(cr, 408.0, 190.0, 104.0, 64.0, 10.0)
+        self.rgb(cr, 0xf2f2f4, 1.0)
+        cr.Fill()
+        self.rrect(cr, 520.0, 190.0, 104.0, 64.0, 10.0)
+        self.rgb(cr, 0x2a2c31, 1.0)
+        cr.Fill()
+        self.rrect(cr, 518.0, 188.0, 108.0, 68.0, 12.0)
+        self.setAccent(cr, 1.0)
+        cr.SetLineWidth(2.0)
+        cr.Stroke()
+        for i in [0, 1] {
+            const ry = 276.0 + math.Real(i) * 30.0
+            self.pill(cr, 408.0, ry, 90.0, 6.0, 0xffffff, 0.6)
+            self.rrect(cr, 588.0, ry - 6.0, 30.0, 18.0, 9.0)
+            if i == 0 { self.setAccent(cr, 1.0) } else { self.rgb(cr, 0xffffff, 0.2) }
+            cr.Fill()
+            cr.Arc((609.0 if i == 0 else 597.0), ry + 3.0, 7.0, 0.0, 2.0 * math.Pi())
+            self.rgb(cr, 0xffffff, 1.0)
+            cr.Fill()
+        }
+    }
+
+    fn done(self, cr sit.Canvas) void {
+        const cx = sceneWidth() / 2.0
+        const cy = sceneHeight() / 2.0
+        const colors = [0xf6d32d, 0x33d17a, 0xff7800, 0xdc8add, 0x62a0ea, 0xffffff]
+        for i in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] {
+            const ang = math.Real(i) * 2.0 * math.Pi() / 18.0 + 0.2
+            const r = 118.0 + math.Real(i % 3) * 22.0 + 6.0 * math.Sin(self.phase * 2.0 * math.Pi() + math.Real(i))
+            cr.Save()
+            cr.Translate(cx + r * math.Cos(ang), cy + r * math.Sin(ang))
+            cr.Rotate(ang + math.Real(i))
+            self.rrect(cr, -6.0, -2.5, 12.0, 5.0, 2.5)
+            self.rgb(cr, pick(colors, i % 6), 0.9)
+            cr.Fill()
+            cr.Restore()
+        }
+        cr.Arc(cx, cy, 64.0, 0.0, 2.0 * math.Pi())
+        self.setAccent(cr, 1.0)
+        cr.Fill()
+        cr.MoveTo(cx - 26.0, cy + 2.0)
+        cr.LineTo(cx - 8.0, cy + 20.0)
+        cr.LineTo(cx + 28.0, cy - 18.0)
+        self.rgb(cr, 0xffffff, 1.0)
+        cr.SetLineWidth(10.0)
+        cr.SetLineCap(.Round)
+        cr.SetLineJoin(.Round)
+        cr.Stroke()
+    }
+
+    fn lens(self, cr sit.Canvas, kind shotKind, from [4]f64, to [3]f64, fromX f64, fromY f64) void {
+        const dx = to[0]
+        const dy = to[1]
+        const dw = to[2]
+        const scale = dw / from[2]
+        const dh = from[3] * scale
+        self.setAccent(cr, 0.9)
+        cr.SetLineWidth(1.5)
+        cr.MoveTo(fromX, fromY)
+        cr.LineTo(dx + dw / 2.0, dy)
+        cr.Stroke()
+        self.rrect(cr, dx - 6.0 + 2.0, dy - 6.0 + 6.0, dw + 12.0, dh + 12.0, 14.0)
+        self.rgb(cr, 0x000000, 0.35)
+        cr.Fill()
+        self.rrect(cr, dx - 6.0, dy - 6.0, dw + 12.0, dh + 12.0, 14.0)
+        self.rgb(cr, 0x000000, 0.92)
+        cr.FillPreserve()
+        self.setAccent(cr, 1.0)
+        cr.SetLineWidth(2.0)
+        cr.Stroke()
+        cr.Save()
+        self.rrect(cr, dx, dy, dw, dh, 9.0)
+        cr.Clip()
+        cr.Translate(dx, dy)
+        cr.Scale(scale, scale)
+        setShotSource(cr, kind, -from[0], -from[1])
+        cr.GetSource().SetFilter(.Good)
+        cr.Paint()
+        cr.Restore()
+    }
+
+    fn realBarLenses(self, cr sit.Canvas) void {
+        const panel = shotSize(.Panel)
+        if !panel.Known return
+        const pw = panel.Width
+        const ph = panel.Height
+        const crop = reals.Smaller(pw * 0.42, 520.0 * screenMetrics().PanelScale)
+        const lw = 280.0
+        const s = sceneWidth() / pw
+        self.lens(cr, .Panel, [0.0, 0.0, crop, ph], [24.0, self.barH + 44.0, lw], crop * s / 2.0, self.barH)
+        self.lens(cr, .Panel, [pw - crop, 0.0, crop, ph], [sceneWidth() - 24.0 - lw, self.barH + 96.0, lw],
+            sceneWidth() - crop * s / 2.0, self.barH)
+    }
+
+    fn realDockLens(self, cr sit.Canvas) void {
+        const dock = shotSize(.Dock)
+        if !dock.Known return
+        const dw = reals.Smaller(460.0, dock.Width / screenMetrics().PanelScale)
+        const dh = dock.Height * dw / dock.Width
+        self.lens(cr, .Dock, [0.0, 0.0, dock.Width, dock.Height], [(sceneWidth() - dw) / 2.0, self.dockY - dh - 70.0, dw],
+            sceneWidth() / 2.0, self.dockY)
+    }
+
+    fn highlight(self, cr sit.Canvas, x f64, y f64, w f64, h f64, r f64) void {
+        const t = 0.5 + 0.5 * math.Sin(self.phase * 2.0 * math.Pi())
+        cr.Save()
+        cr.SetFillRule(.EvenOdd)
+        cr.Rectangle(0.0, 0.0, sceneWidth(), sceneHeight())
+        self.rrect(cr, x - 4.0, y - 4.0, w + 8.0, h + 8.0, r + 4.0)
+        self.rgb(cr, 0x000000, 0.42)
+        cr.Fill()
+        cr.Restore()
+        self.rrect(cr, x - 4.0, y - 4.0, w + 8.0, h + 8.0, r + 4.0)
+        self.setAccent(cr, 0.18 + 0.2 * t)
+        cr.SetLineWidth(8.0 + 4.0 * t)
+        cr.StrokePreserve()
+        self.setAccent(cr, 1.0)
+        cr.SetLineWidth(2.2)
+        cr.Stroke()
+    }
+
+    fn caption(self, cr sit.Canvas, label String, t f64) void {
+        const a = span(t, 0.0, 0.08) * (1.0 - span(t, 0.94, 1.0))
+        var layout = labelLayout(cr, label, 10.0, true)
+        const w = math.Real(layout.PixelSize().Width) + 36.0
+        self.rrect(cr, (sceneWidth() - w) / 2.0, 32.0, w, 24.0, 12.0)
+        self.rgb(cr, 0x16171b, 0.92 * a)
+        cr.Fill()
+        cr.Arc((sceneWidth() - w) / 2.0 + 14.0, 44.0, 3.5, 0.0, 2.0 * math.Pi())
+        self.setAccent(cr, a)
+        cr.Fill()
+        self.write(cr, label, sceneWidth() / 2.0 + 7.0, 44.0, 10.0, 0xffffff, 0.95 * a, true, true, false)
+    }
+
+    fn prompt(self, cr sit.Canvas, s String, t f64, y f64) void {
+        const a = 1.0 - span(t, 0.42, 0.52)
+        if a <= 0.0 return
+        const shown = firstCharacters(s, math.Real(characterCount(s)) * span(t, 0.04, 0.3))
+        const w = 300.0
+        const x = (sceneWidth() - w) / 2.0
+        self.rrect(cr, x + 2.0, y + 5.0, w, 34.0, 17.0)
+        self.rgb(cr, 0x000000, 0.3 * a)
+        cr.Fill()
+        self.rrect(cr, x, y, w, 34.0, 17.0)
+        self.rgb(cr, 0x1f2229, 0.97 * a)
+        cr.Fill()
+        cr.Arc(x + 18.0, y + 17.0, 5.0, 0.0, 2.0 * math.Pi())
+        self.setAccent(cr, a)
+        cr.Fill()
+        self.write(cr, shown, x + 32.0, y + 17.0, 10.0, 0xffffff, 0.95 * a, false, false, false)
+        if t < 0.32 && self.phase < 0.5 {
+            var layout = labelLayout(cr, shown, 10.0, false)
+            const lw = math.Real(layout.PixelSize().Width)
+            cr.Rectangle(x + 33.0 + lw, y + 10.0, 1.2, 14.0)
+            self.setAccent(cr, a)
+            cr.Fill()
+        }
+    }
+
+    fn aiOff(self, cr sit.Canvas) void {
+        self.glowBackground(cr)
+        const t = math.Mod(self.clock, 3.0) / 3.0
+        const cx = 210.0
+        const cy = 190.0
+        self.rrect(cr, cx - 70.0, cy - 50.0, 140.0, 92.0, 10.0)
+        self.rgb(cr, 0x1c1d21, 1.0)
+        cr.FillPreserve()
+        self.rgb(cr, 0xffffff, 0.35)
+        cr.SetLineWidth(2.0)
+        cr.Stroke()
+        self.rrect(cr, cx - 30.0, cy + 46.0, 60.0, 6.0, 3.0)
+        self.rgb(cr, 0xffffff, 0.35)
+        cr.Fill()
+        self.rrect(cr, cx - 44.0, cy - 19.0, 88.0, 30.0, 15.0)
+        self.rgb(cr, 0xffffff, 0.08)
+        cr.Fill()
+        self.write(cr, "AI off", cx, cy - 4.0, 11.0, 0xffffff, 0.85, true, true, false)
+        const kx = 470.0
+        const ky = cy - 10.0
+        cr.Arc(kx - 26.0, ky + 6.0, 22.0, 0.0, 2.0 * math.Pi())
+        cr.NewSubPath()
+        cr.Arc(kx + 2.0, ky - 8.0, 30.0, 0.0, 2.0 * math.Pi())
+        cr.NewSubPath()
+        cr.Arc(kx + 30.0, ky + 8.0, 20.0, 0.0, 2.0 * math.Pi())
+        cr.SetFillRule(.Winding)
+        self.rgb(cr, 0x2a2c31, 1.0)
+        cr.Fill()
+        self.write(cr, "Cloud", kx + 2.0, ky + 4.0, 10.0, 0xffffff, 0.5, true, true, false)
+        cr.SetDash([4.0, 6.0], 0.0)
+        cr.MoveTo(cx + 76.0, cy - 4.0)
+        cr.LineTo(330.0, cy - 4.0)
+        cr.MoveTo(366.0, cy - 4.0)
+        cr.LineTo(kx - 54.0, cy - 4.0)
+        self.rgb(cr, 0xffffff, 0.25)
+        cr.SetLineWidth(2.0)
+        cr.Stroke()
+        cr.SetDash([], 0.0)
+        for i in [0, 1, 2] {
+            const p = math.Mod(t + math.Real(i) / 3.0, 1.0)
+            const x = cx + 80.0 + p * 60.0
+            const a = 1.0 - span(p, 0.55, 1.0)
+            cr.Arc(x, cy - 4.0, 4.0, 0.0, 2.0 * math.Pi())
+            self.setAccent(cr, a)
+            cr.Fill()
+        }
+        cr.MoveTo(340.0, cy - 16.0)
+        cr.LineTo(356.0, cy + 8.0)
+        cr.MoveTo(356.0, cy - 16.0)
+        cr.LineTo(340.0, cy + 8.0)
+        self.rgb(cr, 0xffffff, 0.7)
+        cr.SetLineWidth(2.5)
+        cr.SetLineCap(.Round)
+        cr.Stroke()
+        self.write(cr, "No model, no AI. Nothing leaves this computer.", sceneWidth() / 2.0, 320.0, 13.0, 0xffffff, 0.9, true, true, false)
+    }
+
+    fn aiDesk(&self, cr sit.Canvas) void {
+        const shown = self.vignette()
+        const t = shown.Progress
+        if shown.Index == 0 {
+            self.desktop(cr, "Write")
+            const lid = span(t, 0.3, 0.45)
+            if lid > 0.0 {
+                cr.Save()
+                const s = 0.85 + 0.15 * lid
+                cr.Translate(sceneWidth() / 2.0, 190.0)
+                cr.Scale(s, s)
+                cr.Translate(-sceneWidth() / 2.0, -190.0)
+                cr.PushGroup()
+                self.window(cr, 150.0, 70.0, 340.0, 240.0, "blank")
+                const lines = span(t, 0.5, 0.92)
+                const widths = [220.0, 270.0, 250.0, 180.0, 260.0, 120.0]
+                for i in [0, 1, 2, 3, 4, 5] {
+                    const f = reals.Smaller(1.0, reals.Larger(0.0, lines * 6.0 - math.Real(i)))
+                    if f <= 0.0 { break }
+                    self.pill(cr, 176.0, 120.0 + math.Real(i) * 22.0, pickReal(widths, i) * f, 7.0, 0x2a2c31, (0.85 if i == 0 else 0.45))
+                }
+                cr.PopGroupToSource()
+                cr.PaintWithAlpha(lid)
+                cr.Restore()
+            }
+            self.prompt(cr, "write a thank-you note to Anna", t, 300.0)
+            self.caption(cr, "Opens an app and writes", t)
+        }
+        if shown.Index == 1 {
+            self.desktop(cr, "Mail")
+            self.mailProposal(cr, t)
+            self.caption(cr, "Tidies your mail, as a proposal", t)
+        }
+        if shown.Index == 2 {
+            self.desktop(cr, "Settings")
+            self.settingChange(cr, t)
+            self.prompt(cr, "use the dark style", t, 300.0)
+            self.caption(cr, "Changes a setting for you", t)
+        }
+    }
+
+    fn mailProposal(self, cr sit.Canvas, t f64) void {
+        const x = 50.0
+        const y = 70.0
+        const w = 330.0
+        const h = 250.0
+        self.window(cr, x, y, w, h, "blank")
+        const senders = ["Anna", "Weekly Deals", "Bank", "News Digest", "Shop Offers", "Marco"]
+                const tint = span(t, 0.25, 0.45)
+        const gone = span(t, 0.7, 0.85)
+        var rowY = y + 40.0
+        for i in [0, 1, 2, 3, 4, 5] {
+            const moved = i == 1 || i == 3 || i == 4
+            const a = 1.0 - gone if moved else 1.0
+            if a > 0.01 {
+                if moved {
+                    self.rrect(cr, x + 10.0, rowY, w - 20.0, 30.0, 8.0)
+                    self.setAccent(cr, 0.18 * tint * a)
+                    cr.Fill()
+                }
+                cr.Arc(x + 28.0, rowY + 15.0, 8.0, 0.0, 2.0 * math.Pi())
+                self.rgb(cr, (0x9aa0aa if moved else 0x3a5bd6), a)
+                cr.Fill()
+                self.write(cr, pickText(senders, i), x + 44.0, rowY + 10.0, 9.0, 0x1d1f24, 0.9 * a, true, false, false)
+                self.pill(cr, x + 44.0, rowY + 19.0, 150.0, 5.0, 0x1d1f24, 0.3 * a)
+            }
+            rowY += (34.0 * (1.0 - gone) if moved else 34.0)
+        }
+        const card = span(t, 0.3, 0.45)
+        if card <= 0.0 return
+        const cx = 400.0 + 30.0 * (1.0 - card)
+        const cy = 110.0
+        cr.PushGroup()
+        self.rrect(cr, cx + 2.0, cy + 6.0, 200.0, 150.0, 14.0)
+        self.rgb(cr, 0x000000, 0.3)
+        cr.Fill()
+        self.rrect(cr, cx, cy, 200.0, 150.0, 14.0)
+        self.rgb(cr, 0x1f2229, 0.97)
+        cr.Fill()
+        self.write(cr, "Proposal", cx + 16.0, cy + 22.0, 9.0, 0xffffff, 0.55, true, false, false)
+        self.write(cr, "Move 3 offers to Later", cx + 16.0, cy + 44.0, 11.0, 0xffffff, 0.95, true, false, false)
+        self.write(cr, "Nothing moves until you say so", cx + 16.0, cy + 64.0, 9.0, 0xffffff, 0.6, false, false, false)
+        const press = span(t, 0.6, 0.66) * (1.0 - span(t, 0.66, 0.72))
+        self.rrect(cr, cx + 16.0, cy + 104.0, 78.0, 28.0, 14.0)
+        self.setAccent(cr, 1.0 - 0.3 * press)
+        cr.Fill()
+        self.write(cr, "Apply", cx + 55.0, cy + 118.0, 10.0, 0xffffff, 1.0, true, true, false)
+        self.rrect(cr, cx + 104.0, cy + 104.0, 80.0, 28.0, 14.0)
+        self.rgb(cr, 0xffffff, 0.12)
+        cr.Fill()
+        self.write(cr, "Not now", cx + 144.0, cy + 118.0, 10.0, 0xffffff, 0.9, true, true, false)
+        cr.PopGroupToSource()
+        cr.PaintWithAlpha(card)
+    }
+
+    fn settingChange(self, cr sit.Canvas, t f64) void {
+        const dark = span(t, 0.55, 0.7)
+        const x = 140.0
+        const y = 70.0
+        const w = 360.0
+        const h = 200.0
+        self.rrect(cr, x + 2.0, y + 6.0, w, h, 12.0)
+        self.rgb(cr, 0x000000, 0.35)
+        cr.Fill()
+        self.rrect(cr, x, y, w, h, 12.0)
+        const bg = 0.96 - 0.82 * dark
+        cr.SetSourceRgb(bg, bg, bg + 0.01)
+        cr.Fill()
+        const fg u32 = 0xffffff if dark > 0.5 else 0x1d1f24
+        const ink = 1.0 if dark > 0.5 else 0.0
+        self.write(cr, "Appearance", x + 24.0, y + 30.0, 13.0, fg, 0.9, true, false, false)
+        const rows = ["Dark Style", "Accent Color", "Wallpaper"]
+        for i in [0, 1, 2] {
+            const ry = y + 54.0 + math.Real(i) * 44.0
+            self.rrect(cr, x + 16.0, ry, w - 32.0, 36.0, 9.0)
+            cr.SetSourceRgba(ink, ink, ink, 0.06)
+            cr.Fill()
+            self.write(cr, pickText(rows, i), x + 30.0, ry + 18.0, 10.0, fg, 0.85, i == 0, false, false)
+        }
+        const sx = x + w - 70.0
+        const sy = y + 62.0
+        self.rrect(cr, sx, sy, 38.0, 20.0, 10.0)
+        self.rgb(cr, 0x9aa0aa, 1.0)
+        cr.Fill()
+        if dark > 0.0 {
+            self.rrect(cr, sx, sy, 38.0, 20.0, 10.0)
+            self.setAccent(cr, dark)
+            cr.Fill()
+        }
+        cr.Arc(sx + 10.0 + 18.0 * dark, sy + 10.0, 8.0, 0.0, 2.0 * math.Pi())
+        self.rgb(cr, 0xffffff, 1.0)
+        cr.Fill()
+        const ring = span(t, 0.48, 0.56) * (1.0 - span(t, 0.7, 0.8))
+        if ring > 0.0 {
+            self.rrect(cr, sx - 6.0, sy - 6.0, 50.0, 32.0, 16.0)
+            self.setAccent(cr, ring)
+            cr.SetLineWidth(2.5)
+            cr.Stroke()
+        }
+    }
+
+    fn aiReach(&self, cr sit.Canvas) void {
+        const shown = self.vignette()
+        const t = shown.Progress
+        if shown.Index == 0 {
+            self.twoScreens(cr, t)
+            self.caption(cr, "Moves windows between screens", t)
+        }
+        if shown.Index == 1 {
+            self.desktop(cr, "Photos")
+            self.window(cr, 70.0, 50.0, 380.0, 250.0, "files")
+            self.backgroundTask(cr, t)
+            self.caption(cr, "Keeps working in the background", t)
+        }
+        if shown.Index == 2 {
+            self.glowBackground(cr)
+            self.phoneReply(cr, t)
+            self.caption(cr, "Answers you on your phone", t)
+        }
+    }
+
+    fn screen(self, cr sit.Canvas, x f64, y f64, w f64, h f64) void {
+        self.rrect(cr, x - 6.0, y - 6.0, w + 12.0, h + 12.0, 12.0)
+        self.rgb(cr, 0x2a2c31, 1.0)
+        cr.Fill()
+        cr.Save()
+        self.rrect(cr, x, y, w, h, 6.0)
+        cr.Clip()
+        cr.Translate(x, y)
+        cr.Scale(w / sceneWidth(), h / sceneHeight())
+        if hasShot(.Wallpaper) {
+            cr.Scale(sceneWidth() / 1280.0, sceneHeight() / 800.0)
+            setShotSource(cr, .Wallpaper, 0.0, 0.0)
+            cr.Paint()
+        } else {
+            self.desktopBackground(cr)
+        }
+        cr.Restore()
+        self.rrect(cr, x + w / 2.0 - 20.0, y + h + 6.0, 40.0, 16.0, 3.0)
+        self.rgb(cr, 0x2a2c31, 1.0)
+        cr.Fill()
+    }
+
+    fn twoScreens(self, cr sit.Canvas, t f64) void {
+        self.glowBackground(cr)
+        self.screen(cr, 40.0, 100.0, 260.0, 165.0)
+        self.screen(cr, 340.0, 100.0, 260.0, 165.0)
+        const m = span(t, 0.45, 0.8)
+        const wx = 70.0 + 300.0 * m
+        const lift = math.Sin(m * math.Pi()) * 14.0
+        self.window(cr, wx, 125.0 - lift, 200.0, 115.0, "files")
+        self.prompt(cr, "put Files on the other screen", t, 318.0)
+    }
+
+    fn backgroundTask(self, cr sit.Canvas, t f64) void {
+        const p = span(t, 0.1, 0.8)
+        const x = 380.0
+        const y = 230.0
+        const w = 230.0
+        self.rrect(cr, x + 2.0, y + 6.0, w, 70.0, 14.0)
+        self.rgb(cr, 0x000000, 0.3)
+        cr.Fill()
+        self.rrect(cr, x, y, w, 70.0, 14.0)
+        self.rgb(cr, 0x1f2229, 0.97)
+        cr.Fill()
+        cr.Arc(x + 20.0, y + 22.0, 5.0, 0.0, 2.0 * math.Pi())
+        self.setAccent(cr, 1.0)
+        cr.Fill()
+        const count = math.IntOf(reals.Whole(reals.Rounded(12.0 * p)))
+        const label = "Photos sorted into 4 albums" if count >= 12 else "Sorting photos, " + format.I32(count) + " of 12"
+        self.write(cr, label, x + 34.0, y + 22.0, 10.0, 0xffffff, 0.95, true, false, false)
+        self.rrect(cr, x + 16.0, y + 44.0, w - 32.0, 8.0, 4.0)
+        self.rgb(cr, 0xffffff, 0.12)
+        cr.Fill()
+        if p > 0.0 {
+            self.rrect(cr, x + 16.0, y + 44.0, (w - 32.0) * p, 8.0, 4.0)
+            self.setAccent(cr, 1.0)
+            cr.Fill()
+        }
+    }
+
+    fn phoneReply(self, cr sit.Canvas, t f64) void {
+        const lx = 70.0
+        const ly = 120.0
+        self.rrect(cr, lx, ly, 200.0, 125.0, 8.0)
+        self.rgb(cr, 0x1c1d21, 1.0)
+        cr.FillPreserve()
+        self.rgb(cr, 0xffffff, 0.3)
+        cr.SetLineWidth(2.0)
+        cr.Stroke()
+        self.rrect(cr, lx - 16.0, ly + 125.0, 232.0, 10.0, 4.0)
+        self.rgb(cr, 0xffffff, 0.3)
+        cr.Fill()
+        self.write(cr, "Backup", lx + 100.0, ly + 50.0, 11.0, 0xffffff, 0.85, true, true, false)
+        const p = span(t, 0.4, 0.6)
+        self.rrect(cr, lx + 40.0, ly + 70.0, 120.0, 6.0, 3.0)
+        self.rgb(cr, 0xffffff, 0.12)
+        cr.Fill()
+        self.rrect(cr, lx + 40.0, ly + 70.0, 120.0 * (0.7 + 0.3 * p), 6.0, 3.0)
+        self.setAccent(cr, 1.0)
+        cr.Fill()
+        for i in [0, 1, 2] {
+            const q = math.Mod(self.clock * 0.7 + math.Real(i) / 3.0, 1.0)
+            cr.Arc(300.0 + q * 90.0, 190.0, 3.0, 0.0, 2.0 * math.Pi())
+            self.setAccent(cr, math.Sin(q * math.Pi()))
+            cr.Fill()
+        }
+        const px = 420.0
+        const py = 70.0
+        const pw = 150.0
+        const ph = 280.0
+        self.rrect(cr, px, py, pw, ph, 22.0)
+        self.rgb(cr, 0x0b0c0e, 1.0)
+        cr.FillPreserve()
+        self.rgb(cr, 0xffffff, 0.3)
+        cr.SetLineWidth(2.0)
+        cr.Stroke()
+        self.write(cr, "Sinty AI", px + pw / 2.0, py + 26.0, 10.0, 0xffffff, 0.85, true, true, false)
+        const q1 = span(t, 0.08, 0.16)
+        if q1 > 0.0 {
+            self.rrect(cr, px + 36.0, py + 50.0, 102.0, 40.0, 12.0)
+            self.setAccent(cr, q1)
+            cr.Fill()
+            self.write(cr, "Is the backup", px + 46.0, py + 63.0, 9.0, 0xffffff, q1, false, false, false)
+            self.write(cr, "done yet?", px + 46.0, py + 77.0, 9.0, 0xffffff, q1, false, false, false)
+        }
+        const q2 = span(t, 0.62, 0.7)
+        if q2 > 0.0 {
+            self.rrect(cr, px + 12.0, py + 102.0, 110.0, 40.0, 12.0)
+            self.rgb(cr, 0x2e323a, q2)
+            cr.Fill()
+            self.write(cr, "Yes, it finished", px + 22.0, py + 115.0, 9.0, 0xffffff, q2, false, false, false)
+            self.write(cr, "a minute ago.", px + 22.0, py + 129.0, 9.0, 0xffffff, q2, false, false, false)
+            return
+        }
+        if t <= 0.2 return
+        for i in [0, 1, 2] {
+            cr.Arc(px + 28.0 + math.Real(i) * 10.0, py + 120.0, 3.0, 0.0, 2.0 * math.Pi())
+            self.rgb(cr, 0xffffff, 0.3 + 0.6 * (0.5 + 0.5 * math.Sin(self.clock * 6.0 - math.Real(i))))
+            cr.Fill()
+        }
+    }
+}
+
+struct sceneState {
+    kind String
+    picture Option<sit.Texture>
+    icon Option<sit.IconPaintable>
+    clock f64
+    phase f64
+    tick u32
+}
+
+@threadlocal
+var scenes col.Map<sceneState> = col.NewMap<sceneState>()
+
+fn editScene(key String, change fn(&sceneState) void) void {
+    scenes.Edit(fn(&table col.Map<sceneState>) void capture(key, change) { discard table.Edit(key, change) })
+}
+
+fn paintScene(key String, widget sit.Widget, canvas sit.Canvas, dx f64, dy f64, scale f64) void {
+    var kind = ""
+    var clock = 0.0
+    var phase = 0.0
+    editScene(key, fn(&state sceneState) void capture(&kind, &clock, &phase) {
+        kind = text.Copy(state.kind)
+        clock = state.clock
+        phase = state.phase
+    })
+    canvas.Translate(dx, dy)
+    canvas.Scale(scale, scale)
+    var painter = scenePainter {
+        kind = kind
+        accent = widget.GetColor()
+        phase = phase
+        clock = clock
+        barH = 20.0
+        dockX = 195.0
+        dockY = 354.0
+        dockW = 250.0
+        dockH = 34.0
+    }
+    painter.paint(canvas)
+}
+
+fn drawScene(key String, widget sit.Widget, snapshot sit.Snapshot, across i32, down i32) void {
+    const width = math.Real(across)
+    const height = math.Real(down)
+    const scale = reals.Smaller(width / sceneWidth(), height / sceneHeight())
+    const wide = sceneWidth() * scale
+    const tall = sceneHeight() * scale
+    const dx = (width - wide) / 2.0
+    const dy = (height - tall) / 2.0
+    const shadow = sit.Rgba { Red = 0.0 Green = 0.0 Blue = 0.0 Alpha = 0.28 }
+    snapshot.AppendOutsetShadow(dx, dy, wide, tall, 18.0 * scale, shadow, 0.0, 12.0 * scale, 0.0, 30.0 * scale)
+    snapshot.PushRoundedClip(dx, dy, wide, tall, 18.0 * scale)
+    var picture Option<sit.Texture> = .None
+    var icon Option<sit.IconPaintable> = .None
+    var kind = ""
+    editScene(key, fn(&state sceneState) void capture(&picture, &icon, &kind) {
+        picture = state.picture
+        icon = state.icon
+        kind = text.Copy(state.kind)
+    })
+    match picture {
+        Some(texture): {
+            snapshot.AppendScaledTexture(texture, .Bilinear, dx, dy, wide, tall)
+            snapshot.Pop()
+            return
+        }
+        None: {}
+    }
+    snapshot.AppendCairo(dx, dy, wide, tall, fn(canvas sit.Canvas) void capture(key, widget, dx, dy, scale) {
+        paintScene(key, widget, canvas, dx, dy, scale)
+    })
+    if kind == "welcome" || kind == "" {
+        match icon {
+            Some(shown): {
+                const size = 132.0 * scale
+                snapshot.Save()
+                snapshot.Translate(dx + (wide - size) / 2.0, dy + (tall - size) / 2.0)
+                snapshot.AppendPaintable(shown, size, size)
+                snapshot.Restore()
+            }
+            None: {}
+        }
+    }
+    snapshot.Pop()
+}
+
+fn scenePicture(path String) Option<sit.Texture> {
+    if path == "" return .None
+    match sit.NewTextureFromFilename(path) {
+        Ok(texture): .Some(texture)
+        Err(problem): {
+            discard problem
+            .None
+        }
+    }
+}
+
+fn sceneIcon(name String) Option<sit.IconPaintable> {
+    if name == "" return .None
+    const display = sit.DisplayGetDefault() else { return .None }
+    const theme = sit.IconThemeGetForDisplay(display)
+    .Some(theme.LookupIcon(name, [], 256, 1, .None, 0))
+}
+
+/// Shows the drawing, the picture or the icon of a slide.
+fn newScene(slide Slide) sit.WidgetRef {
+    const key = format.U64(sinty.NewStateId())
+    const custom = sit.NewCustomWidget("widget")
+    const widget = custom.AsWidget()
+    widget.AddCssClass("tour-scene")
+    const iconName = if slide.Icon != "" { text.Copy(slide.Icon) } else { "emblem-singularity" if slide.Scene == "welcome" else "" }
+    scenes.Edit(fn(&table col.Map<sceneState>) void capture(key, slide, iconName) {
+        table.Set(key, sceneState {
+            kind = text.Copy(slide.Scene)
+            picture = scenePicture(slide.Image)
+            icon = sceneIcon(iconName)
+            clock = 0.0
+            phase = 0.0
+            tick = 0
+        })
+    })
+    custom.OnMeasure(fn(orientation sit.Orientation, extent i32) sit.CustomMeasure {
+        discard extent
+        match orientation {
+            Horizontal: sit.CustomMeasure { Minimum = 240 Natural = 640 MinimumBaseline = -1 NaturalBaseline = -1 }
+            Vertical: sit.CustomMeasure { Minimum = 150 Natural = 400 MinimumBaseline = -1 NaturalBaseline = -1 }
+        }
+    })
+    const drawn = text.Copy(key)
+    custom.OnDraw(fn(snapshot sit.Snapshot, width i32, height i32) void capture($drawn, widget) {
+        drawScene(drawn, widget, snapshot, width, height)
+    })
+    const listener = onDesktopLoaded(fn() void capture(widget) { widget.QueueDraw() })
+    const mapped = text.Copy(key)
+    discard widget.OnMap(fn() void capture($mapped, widget) { startScene(mapped, widget) })
+    const unmapped = text.Copy(key)
+    discard widget.OnUnmap(fn() void capture($unmapped, widget) { stopScene(unmapped, widget) })
+    discard widget.OnDestroy(fn() void capture($key, listener) {
+        forgetDesktopListener(listener)
+        scenes.Edit(fn(&table col.Map<sceneState>) void capture(key) { discard table.Remove(key) })
+    })
+    widget
+}
+
+fn startScene(key String, widget sit.WidgetRef) void {
+    if !sinty.AnimationsEnabled() return
+    const running = text.Copy(key)
+    const tick = widget.AddTickCallback(fn(frames sit.FrameClock) bool capture($running, widget) {
+        const seconds = reals.Of(frames.GetFrameTime()) / 1000000.0
+        editScene(running, fn(&state sceneState) void capture(seconds) {
+            state.clock = seconds
+            state.phase = math.Mod(seconds, 2.4) / 2.4
+        })
+        widget.QueueDraw()
+        true
+    })
+    editScene(key, fn(&state sceneState) void capture(tick) { state.tick = tick })
+}
+
+fn stopScene(key String, widget sit.WidgetRef) void {
+    var tick u32 = 0
+    editScene(key, fn(&state sceneState) void capture(&tick) {
+        tick = state.tick
+        state.tick = 0
+    })
+    if tick != 0 { widget.RemoveTickCallback(tick) }
+}

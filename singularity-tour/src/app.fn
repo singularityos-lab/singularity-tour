@@ -1,0 +1,171 @@
+package main
+
+import sinty
+import sinty.i18n
+import sit
+import std.text
+import texts
+
+fn applicationId() String { "dev.sinty.tour" }
+
+fn programName() String { "singularity-tour" }
+
+struct shownWindow {
+    host Option<sinty.AppHost>
+    window Option<TourWindow>
+}
+
+@threadlocal
+var shown shownWindow = shownWindow { host = .None window = .None }
+
+fn openWindow() Option<TourWindow> {
+    shown.With(fn(state shownWindow) Option<TourWindow> {
+        sinty.CloneOption<TourWindow>(state.window, fn(window TourWindow) TourWindow { window.share() })
+    })
+}
+
+fn ensureWindow() Option<TourWindow> {
+    match openWindow() {
+        Some(window): {
+            window.Shell.Present()
+            return .Some(window)
+        }
+        None: {}
+    }
+    const host = shown.With(fn(state shownWindow) Option<sinty.AppHost> { state.host }) else { return .None }
+    const window = NewTourWindow(host)
+    shown.Edit(fn(&state shownWindow) void capture(window) { state.window = .Some(window.share()) })
+    discard window.Shell.Window.OnDestroy(fn() void {
+        shown.Edit(fn(&state shownWindow) void { state.window = .None })
+    })
+    window.Shell.Present()
+    .Some(window)
+}
+
+fn showWindow() void { discard ensureWindow() }
+
+fn showSlide(id String) void {
+    const window = ensureWindow() else { return }
+    window.ShowSlide(id)
+}
+
+fn tourOptions() sinty.AppOptions {
+    var options = sinty.NewAppOptions(programName())
+    options.Add("slide", "", Tr("Open the tour at a slide"), Tr("SLIDE"))
+    options
+}
+
+fn emptyData() sinty.Variant {
+    var data = sinty.NewVariantBuilder("a{sv}")
+    data.End()
+}
+
+/// Shows how the desktop works, one slide at a time.
+struct tourApp implements sinty.AppState<tourApp> {
+    host sinty.AppHost
+
+    fn Startup(&self, host sinty.AppHost) void {
+        shown.Edit(fn(&state shownWindow) void capture(host) { state.host = .Some(host) })
+        match sit.DisplayGetDefault() {
+            Some(display): {
+                const provider = sit.NewCssProvider()
+                provider.LoadFromString(tourCss())
+                sit.StyleContextAddProviderForDisplay(display, provider, sit.StyleProviderPriorityUser() + 1)
+            }
+            None: {}
+        }
+        const menu = sit.NewMenu()
+        menu.AppendSubmenu(.Some(Tr("File")), sinty.MenuOf([
+            sinty.NewMenuLine(Tr("Close Window"), "win.close"),
+            sinty.NewMenuLine(Tr("Quit"), "app.quit")
+        ]))
+        menu.AppendSubmenu(.Some(Tr("Edit")), sinty.MenuOf([sinty.NewMenuLine(Tr("Settings"), "app.settings")]))
+        menu.AppendSubmenu(.Some(Tr("Go")), sinty.MenuOf([
+            sinty.NewMenuLine(Tr("Previous Slide"), "win.previous"),
+            sinty.NewMenuLine(Tr("Next Slide"), "win.next")
+        ]))
+        const application = host.Application
+        application.SetMenubar(menu)
+        discard host.AddCommand("settings", fn() void { discard sinty.OpenAppSettings(applicationId()) })
+        discard host.AddValueCommand("show-slide", "s", fn(value sinty.Variant) void { showSlide(value.Text()) })
+        application.SetAccels("app.quit", ["<Control>q"])
+        application.SetAccels("app.settings", ["<Control>comma"])
+        application.SetAccels("win.close", ["<Control>w"])
+        application.SetAccels("win.previous", ["Left", "Page_Up"])
+        application.SetAccels("win.next", ["Right", "Page_Down"])
+    }
+
+    fn HasMigration(self) bool { false }
+
+    fn SaveModel(&self) sinty.Variant { emptyData() }
+
+    fn RestoreModel(&self, model sinty.Variant) Result<void, sinty.MigrationError> {
+        discard model
+        .Ok
+    }
+
+    fn WindowKind(&self, window sit.Window) String {
+        discard window
+        ""
+    }
+
+    fn SaveWindow(&self, window sit.Window) sinty.Variant {
+        discard window
+        emptyData()
+    }
+
+    fn RebuildWindow(&self, kind String, data sinty.Variant) Option<sit.Window> {
+        discard kind
+        discard data
+        .None
+    }
+
+    fn CommandLine(&self, arguments texts.List, directory String) Option<sinty.StartupRequest> {
+        discard self.host
+        const parsed = tourOptions().Parse(arguments) else { return .None }
+        const wanted = parsed.Value("slide") else { "" }
+        const slide = texts.TrimSpace(wanted)
+        if slide == "" return sinty.CommandLineRequest(parsed.Rest, directory)
+        const running = !openWindow().IsNone()
+        showSlide(slide)
+        if running return .None
+        sinty.CommandLineRequest(parsed.Rest, directory)
+    }
+
+    fn BuildPlan(&self, $request sinty.StartupRequest) sinty.StartupPlan<tourApp> {
+        if sinty.IsServiceRequest(request) return sinty.ServicePlan<tourApp>("tour-1")
+        sinty.SingleTaskPlan<tourApp>("tour-1", "window", .Shell,
+            fn(&app tourApp, context sinty.StartupContext) Result<void, sinty.StartupError> {
+                showWindow()
+                context.SetWindow(app.host.Application.Native.GetActiveWindow())
+                .Ok
+            })
+    }
+
+    fn HandleRequest(&self, $request sinty.StartupRequest) void {
+        discard request
+        discard self.host
+        showWindow()
+    }
+}
+
+fn tourCss() String {
+    ".tour-scene {\n    color: @accent_color;\n}\n\n" +
+        ".tour-content {\n    background-color: @view_bg_color;\n}\n\n" +
+        ".tour-title {\n    font-size: 26px;\n    font-weight: 800;\n    margin-bottom: 10px;\n}\n\n" +
+        ".tour-body {\n    font-size: 15px;\n    color: alpha(@window_fg_color, 0.7);\n}\n\n" +
+        ".tour-action {\n    margin-top: 18px;\n    border-radius: 99px;\n    padding: 6px 20px;\n    font-weight: 600;\n" +
+        "    color: @accent_color;\n    background-color: alpha(@accent_bg_color, 0.14);\n    border: none;\n    box-shadow: none;\n}\n\n" +
+        ".tour-action:hover {\n    background-color: alpha(@accent_bg_color, 0.24);\n}\n"
+}
+
+fn main(args [String]) i32 {
+    i18n.SetLocale(programName(), i18n.ProgramLocaleDirectory())
+    const settled = tourOptions().Settle(args)
+    match settled {
+        Some(status): { return status }
+        None: {}
+    }
+    sinty.RunApp<tourApp>(applicationId(), programName(), Tr("Tour"), true, args,
+        fn(host sinty.AppHost) tourApp { tourApp { host = host } })
+}

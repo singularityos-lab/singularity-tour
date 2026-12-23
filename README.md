@@ -9,9 +9,8 @@ Tour for the [Singularity Desktop Environment](https://github.com/singularityos-
 ## Requirements
 
 - [Meson](https://mesonbuild.com/) ≥ 1.0
-- [Vala](https://vala.dev/) compiler
-- GTK4, libgee-0.8, pangocairo
-- [libsingularity](https://github.com/singularityos-lab/libsingularity)
+- [Foundation](https://github.com/foundation-lang) SDK
+- [libsinty](https://github.com/singularityos-lab/libsinty) and sit
 
 ## Build & Install
 

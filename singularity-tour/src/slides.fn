@@ -1,0 +1,213 @@
+package main
+
+import keyfile
+import sinty
+import sinty.collections as col
+import sit.gio as gio
+import std.text
+import texts
+
+/// One page of the tour, read from a .slide file.
+struct Slide {
+    Id String
+    Order i32
+    Title String
+    Body String
+    Scene String
+    Image String
+    Icon String
+    Action String
+    ActionLabel String
+    SecondaryAction String
+    SecondaryLabel String
+    Group String
+    Setup String
+
+    fn Clone(self) Slide {
+        Slide {
+            Id = text.Copy(self.Id)
+            Order = self.Order
+            Title = text.Copy(self.Title)
+            Body = text.Copy(self.Body)
+            Scene = text.Copy(self.Scene)
+            Image = text.Copy(self.Image)
+            Icon = text.Copy(self.Icon)
+            Action = text.Copy(self.Action)
+            ActionLabel = text.Copy(self.ActionLabel)
+            SecondaryAction = text.Copy(self.SecondaryAction)
+            SecondaryLabel = text.Copy(self.SecondaryLabel)
+            Group = text.Copy(self.Group)
+            Setup = text.Copy(self.Setup)
+        }
+    }
+}
+
+fn slideSuffix() String { ".slide" }
+
+fn OsName() String {
+    const name = gio.GetOsInfo(gio.OsInfoKeyName()) else { "" }
+    if name == "" return "Linux"
+    name
+}
+
+fn expandSlide(value String) String { texts.Replace(value, "{os}", OsName()) }
+
+/// The text of an optional key: empty when it is missing, nothing when it cannot be read.
+fn slideText(file keyfile.KeyFile, key String, localized bool) Option<String> {
+    if !file.HasKey("Slide", key) return .Some("")
+    const read = file.LocaleString("Slide", key) if localized else file.String("Slide", key)
+    match read {
+        Ok(value): .Some(value)
+        Err(problem): {
+            discard problem
+            .None
+        }
+    }
+}
+
+fn parseSlide(file keyfile.KeyFile, name String, directory String) Option<Slide> {
+    if file.HasKey("Slide", "Hidden") {
+        const hidden = file.Boolean("Slide", "Hidden") else { return .None }
+        if hidden return .None
+    }
+    if file.HasKey("Slide", "TryExec") {
+        const program = file.String("Slide", "TryExec") else { return .None }
+        if gio.FindProgramInPath(program) == "" return .None
+    }
+    const title = file.LocaleString("Slide", "Title") else { return .None }
+    const body = slideText(file, "Body", true) else { return .None }
+    var order = 100
+    if file.HasKey("Slide", "Order") {
+        const read = file.Integer("Slide", "Order") else { return .None }
+        order = read
+    }
+    const scene = slideText(file, "Scene", false) else { return .None }
+    const icon = slideText(file, "Icon", false) else { return .None }
+    const written = slideText(file, "Image", true) else { return .None }
+    var image = text.Copy(written)
+    if file.HasKey("Slide", "Image") && directory != "" && !gio.PathIsAbsolute(written) {
+        image = gio.BuildFilename(directory, written)
+    }
+    const chosen = slideText(file, "Action", false) else { return .None }
+    const chosenLabel = slideText(file, "ActionLabel", true) else { return .None }
+    const complete = chosen != "" && chosenLabel != ""
+    var second = ""
+    var secondLabel = ""
+    if file.HasKey("Slide", "SecondaryAction") && file.HasKey("Slide", "SecondaryActionLabel") {
+        const other = slideText(file, "SecondaryAction", false) else { return .None }
+        const otherLabel = slideText(file, "SecondaryActionLabel", true) else { return .None }
+        second = text.Copy(other)
+        secondLabel = text.Copy(otherLabel)
+    }
+    const group = slideText(file, "Group", false) else { return .None }
+    const setup = slideText(file, "Setup", false) else { return .None }
+    .Some(Slide {
+        Id = texts.Slice(name, 0, text.ByteLen(name) - text.ByteLen(slideSuffix()))
+        Order = order
+        Title = expandSlide(title)
+        Body = expandSlide(body)
+        Scene = text.Copy(scene)
+        Image = image
+        Icon = text.Copy(icon)
+        Action = if complete { text.Copy(chosen) } else { "" }
+        ActionLabel = if complete { text.Copy(chosenLabel) } else { "" }
+        SecondaryAction = second
+        SecondaryLabel = secondLabel
+        Group = text.Copy(group)
+        Setup = text.Copy(setup)
+    })
+}
+
+fn loadSlide(path String) Option<Slide> {
+    match keyfile.Open(path, keyfile.NoFlags()) {
+        Ok(file): parseSlide(file, gio.PathBasename(path), gio.PathDirname(path))
+        Err(problem): {
+            discard problem
+            .None
+        }
+    }
+}
+
+fn parseSlideText(source String, name String) Option<Slide> {
+    match keyfile.Parse(source, keyfile.NoFlags()) {
+        Ok(file): parseSlide(file, name, "")
+        Err(problem): {
+            discard problem
+            .None
+        }
+    }
+}
+
+/// The folders slides are read from, the ones that win first.
+fn defaultDirectories() texts.List {
+    var found = texts.NewList()
+    found.Append(gio.BuildFilename3(gio.XdgUserConfigDir(), "singularity", "tour"))
+    const configured = gio.XdgSystemConfigDirs()
+    var index = 0
+    while index < configured.Len() {
+        found.Append(gio.BuildFilename3(col.TextAt(configured, index), "singularity", "tour"))
+        index += 1
+    }
+    found.Append(gio.BuildFilename3(gio.XdgUserDataDir(), "singularity", "tour"))
+    const shared = gio.XdgSystemDataDirs()
+    index = 0
+    while index < shared.Len() {
+        found.Append(gio.BuildFilename3(col.TextAt(shared, index), "singularity", "tour"))
+        index += 1
+    }
+    found
+}
+
+fn slidePrecedes(first Slide, second Slide) bool {
+    if first.Order != second.Order return first.Order < second.Order
+    text.Compare(first.Id, second.Id) < 0
+}
+
+fn insertSlide(&slides col.Vec<Slide>, $slide Slide) void {
+    var position = slides.Len()
+    while position > 0 {
+        var before = false
+        slides.Visit(position - 1, fn(held Slide) void capture(slide, &before) { before = slidePrecedes(slide, held) })
+        if !before { break }
+        position -= 1
+    }
+    slides.Insert(position, $slide)
+}
+
+/// Reads the slides of some folders; a file name found earlier hides the later ones.
+fn loadSlides(directories texts.List) col.Vec<Slide> {
+    var seen = texts.NewList()
+    readSlides(directories, &seen)
+}
+
+fn readSlides(directories texts.List, &seen texts.List) col.Vec<Slide> {
+    var slides = col.NewVec<Slide>()
+    var at = 0
+    while at < directories.Len() {
+        const directory = text.Copy(directories.At(at))
+        at += 1
+        const names = sinty.FolderNames(directory)
+        var index = 0
+        while index < names.Len() {
+            const name = text.Copy(names.At(index))
+            index += 1
+            if !text.EndsWith(name, slideSuffix()) || seen.Contains(name) { continue }
+            seen.Append(text.Copy(name))
+            const slide = loadSlide(gio.BuildFilename(directory, name)) else { continue }
+            insertSlide(&slides, $slide)
+        }
+    }
+    slides
+}
+
+/// Reads the slides of the system and, for the ones no folder has, the slides of the program.
+fn loadDeck() col.Vec<Slide> {
+    var seen = texts.NewList()
+    var slides = readSlides(defaultDirectories(), &seen)
+    for name in builtinSlideNames() {
+        if seen.Contains(name) { continue }
+        const slide = parseSlideText(builtinSlide(name), name) else { continue }
+        insertSlide(&slides, $slide)
+    }
+    slides
+}

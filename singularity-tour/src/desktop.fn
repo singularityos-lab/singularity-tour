@@ -1,0 +1,309 @@
+package main
+
+import sinty
+import sinty.numeric as math
+import sit
+import sit.gio as gio
+import std.bytes
+import std.text
+
+/// The parts of the desktop the scenes show as they look on this machine.
+enum shotKind {
+    Panel
+    Dock
+    Wallpaper
+}
+
+struct shotPixels {
+    width i32
+    height i32
+    stride u64
+    data own bytes.Bytes
+}
+
+struct realDesktop {
+    panel Option<own sit.ImageSurface>
+    dock Option<own sit.ImageSurface>
+    wallpaper Option<own sit.ImageSurface>
+    screenWidth f64
+    panelScale f64
+    started bool
+    listeners sinty.Handlers
+}
+
+@threadlocal
+var desktopShots realDesktop = realDesktop {
+    panel = .None
+    dock = .None
+    wallpaper = .None
+    screenWidth = 0.0
+    panelScale = 1.0
+    started = false
+    listeners = sinty.NewHandlers()
+}
+
+/// The size of a part of the desktop; Known is false while there is none.
+struct shotExtent {
+    Known bool
+    Width f64
+    Height f64
+}
+
+/// The width of the first screen and how much larger than it the pixels of the top bar are.
+struct screenExtent {
+    Width f64
+    PanelScale f64
+}
+
+fn extentOf(surface Option<own sit.ImageSurface>) shotExtent {
+    match surface {
+        Some(found): shotExtent { Known = true Width = math.Real(found.Width()) Height = math.Real(found.Height()) }
+        None: shotExtent { Known = false Width = 0.0 Height = 0.0 }
+    }
+}
+
+fn shotSize(kind shotKind) shotExtent {
+    desktopShots.With(fn(state realDesktop) shotExtent capture(kind) {
+        match kind {
+            Panel: extentOf(state.panel)
+            Dock: extentOf(state.dock)
+            Wallpaper: extentOf(state.wallpaper)
+        }
+    })
+}
+
+fn hasShot(kind shotKind) bool { shotSize(kind).Known }
+
+fn screenMetrics() screenExtent {
+    desktopShots.With(fn(state realDesktop) screenExtent {
+        screenExtent { Width = state.screenWidth PanelScale = state.panelScale }
+    })
+}
+
+fn sourceOf(cr sit.Canvas, surface Option<own sit.ImageSurface>, x f64, y f64) void {
+    match surface {
+        Some(found): cr.SetSourceSurface(found, x, y)
+        None: {}
+    }
+}
+
+fn setShotSource(cr sit.Canvas, kind shotKind, x f64, y f64) void {
+    desktopShots.With(fn(state realDesktop) void capture(cr, kind, x, y) {
+        match kind {
+            Panel: sourceOf(cr, state.panel, x, y)
+            Dock: sourceOf(cr, state.dock, x, y)
+            Wallpaper: sourceOf(cr, state.wallpaper, x, y)
+        }
+    })
+}
+
+/// Calls handler whenever the pictures of the desktop change.
+fn onDesktopLoaded($handler fn() void) i32 {
+    var pending Option<fn() void> = .Some($handler)
+    desktopShots.Edit(fn(&state realDesktop) i32 capture(&pending) {
+        const taken = replace pending with .None
+        match taken {
+            Some(call): state.listeners.Add($call)
+            None: 0
+        }
+    })
+}
+
+fn forgetDesktopListener(id i32) void {
+    desktopShots.Edit(fn(&state realDesktop) void capture(id) { state.listeners.Remove(id) })
+}
+
+fn desktopLoaded() void {
+    const calls = desktopShots.Edit(fn(&state realDesktop) sinty.HandlerBatch { state.listeners.Take() })
+    calls.Call()
+}
+
+fn pixelsOf(surface sit.ImageSurface) shotPixels {
+    shotPixels {
+        width = surface.Width()
+        height = surface.Height()
+        stride = math.WideOf(i64.From(surface.Stride()))
+        data = surface.Pixels()
+    }
+}
+
+fn surfaceOf(pixels shotPixels) Option<own sit.ImageSurface> {
+    if pixels.width <= 0 || pixels.height <= 0 return .None
+    const surface = sit.NewImageSurface(pixels.width, pixels.height)
+    surface.SetPixels(pixels.data, pixels.stride)
+    .Some(surface)
+}
+
+/// Cuts away the clear border around a picture.
+fn cropped(source sit.ImageSurface) shotPixels {
+    const pixels = pixelsOf(source)
+    var left = pixels.width
+    var top = pixels.height
+    var right = -1
+    var bottom = -1
+    var y = 0
+    while y < pixels.height {
+        const row = math.WideOf(i64.From(y)) * pixels.stride
+        var x = 0
+        while x < pixels.width {
+            const alpha = pixels.data.At(row + math.WideOf(i64.From(x)) * 4 + 3) else { 0 }
+            if alpha > 24 {
+                if x < left { left = x }
+                if x > right { right = x }
+                if y < top { top = y }
+                if y > bottom { bottom = y }
+            }
+            x += 1
+        }
+        y += 1
+    }
+    if right < left || bottom < top return pixels
+    const kept = sit.NewImageSurface(right - left + 1, bottom - top + 1)
+    const canvas = sit.NewCanvas(kept)
+    canvas.SetSourceSurface(source, math.Real(-left), math.Real(-top))
+    canvas.Paint()
+    pixelsOf(kept)
+}
+
+/// Fills 1280 by 800 pixels with the picture, cutting what does not fit.
+fn covered(source sit.ImageSurface) shotPixels {
+    const width = math.Real(source.Width())
+    const height = math.Real(source.Height())
+    const across = 1280.0 / width
+    const down = 800.0 / height
+    const scale = across if across > down else down
+    const small = sit.NewImageSurface(1280, 800)
+    const canvas = sit.NewCanvas(small)
+    canvas.Translate((1280.0 - width * scale) / 2.0, (800.0 - height * scale) / 2.0)
+    canvas.Scale(scale, scale)
+    canvas.SetSourceSurface(source, 0.0, 0.0)
+    canvas.GetSource().SetFilter(.Good)
+    canvas.Paint()
+    pixelsOf(small)
+}
+
+/// Reads the picture the shell wrote and deletes its file.
+fn readShot(path String, kind shotKind) Option<shotPixels> {
+    const surface = sit.NewImageSurfaceFromPng(path)
+    discard gio.Remove(path)
+    if surface.Width() <= 0 || surface.Height() <= 0 return .None
+    match kind {
+        Panel: .Some(pixelsOf(surface))
+        Dock: .Some(cropped(surface))
+        Wallpaper: .Some(covered(surface))
+    }
+}
+
+fn shotName(kind shotKind) String {
+    match kind {
+        Panel: "panel"
+        Dock: "dock"
+        Wallpaper: "background"
+    }
+}
+
+fn keepShot(kind shotKind, pixels Option<shotPixels>) void {
+    const surface = match pixels {
+        Some(found): surfaceOf(found)
+        None: Option<own sit.ImageSurface>.None
+    }
+    var pending = $surface
+    desktopShots.Edit(fn(&state realDesktop) void capture(kind, &pending) {
+        const taken = replace pending with .None
+        match kind {
+            Panel: { state.panel = taken }
+            Dock: { state.dock = taken }
+            Wallpaper: { state.wallpaper = taken }
+        }
+    })
+}
+
+/// Asks the shell for one part of the desktop and decodes it away from the interface.
+fn captureShot(bus sinty.Bus, kind shotKind, $next fn(bool) void) void {
+    bus.Call("dev.sinty.desktop", "/dev/sinty/Shell", "dev.sinty.Shell", "SnapshotComponent",
+        sinty.VariantTuple1(sinty.VariantText(shotName(kind))), -1,
+        fn(reply Option<sinty.Variant>, problem String) void capture(kind, $next) {
+            discard problem
+            var path = ""
+            match reply {
+                Some(answer): { path = answer.At(0).Text() }
+                None: {
+                    next(false)
+                    return
+                }
+            }
+            if path == "" {
+                next(true)
+                return
+            }
+            const file = text.Copy(path)
+            discard sinty.RunWithResult<Option<shotPixels>>(
+                fn() Option<shotPixels> capture($file, kind) { readShot(file, kind) },
+                fn(pixels Option<shotPixels>) void capture(kind, $next) {
+                    keepShot(kind, pixels)
+                    next(!pixels.IsNone())
+                }
+            )
+        })
+}
+
+fn measureScreen() void {
+    const panel = shotSize(.Panel)
+    if !panel.Known return
+    var scale = 1.0
+    var width = 0.0
+    match sit.DisplayGetDefault() {
+        Some(display): {
+            const first = display.GetMonitor(0)
+            match first {
+                Some(monitor): {
+                    scale = math.Real(monitor.GetScaleFactor())
+                    width = math.Real(monitor.GetGeometry().Width)
+                }
+                None: {}
+            }
+        }
+        None: {}
+    }
+    if width <= 0.0 { width = panel.Width / scale }
+    desktopShots.Edit(fn(&state realDesktop) void capture(scale, width) {
+        state.panelScale = scale
+        state.screenWidth = width
+    })
+}
+
+/// Takes the pictures of the desktop, once.
+fn startDesktopShots() void {
+    const already = desktopShots.Edit(fn(&state realDesktop) bool {
+        const before = state.started
+        state.started = true
+        before
+    })
+    if already return
+    const bus = sinty.SessionBus() else {
+        desktopLoaded()
+        return
+    }
+    captureShot(bus, .Panel, fn(panelRead bool) void capture(bus) {
+        if !panelRead {
+            keepShot(.Panel, .None)
+            captureWallpaper(bus)
+            return
+        }
+        captureShot(bus, .Dock, fn(dockRead bool) void capture(bus) {
+            if !dockRead {
+                keepShot(.Panel, .None)
+                keepShot(.Dock, .None)
+            }
+            captureWallpaper(bus)
+        })
+    })
+}
+
+fn captureWallpaper(bus sinty.Bus) void {
+    captureShot(bus, .Wallpaper, fn(read bool) void {
+        discard read
+        measureScreen()
+        desktopLoaded()
+    })
+}

@@ -1,0 +1,64 @@
+package main
+
+import sinty.collections as col
+import sit.gio as gio
+import std.text
+import texts
+
+fn sourcePath(relative String) String {
+    const root = gio.GetenvValue("TOUR_SOURCE") else { ".." }
+    gio.BuildFilename(root, relative)
+}
+
+fn testSlide(slides col.Vec<Slide>, position i32) Slide {
+    var found Option<Slide> = .None
+    slides.Visit(position, fn(slide Slide) void capture(&found) { found = .Some(slide.Clone()) })
+    found else { panic("missing slide") }
+}
+
+test "a deck merges folders, hides slides and expands texts" {
+    var folders = texts.NewList()
+    folders.Append(sourcePath("legacy/tests/fixtures/etc"))
+    folders.Append(sourcePath("legacy/tests/fixtures/share"))
+    const slides = loadSlides(folders)
+    expect(slides.Len() == 3)
+    const first = testSlide(slides, 0)
+    const second = testSlide(slides, 1)
+    const third = testSlide(slides, 2)
+    expect(first.Id == "10-welcome" && second.Id == "25-distro" && third.Id == "30-store")
+    expect(text.Equal(first.Body, "Running on " + OsName() + "."))
+    expect(text.Equal(second.Image, gio.BuildFilename(sourcePath("legacy/tests/fixtures/etc"), "repos.png")))
+    expect(second.Action == "https://example.org" && second.ActionLabel == "Learn More")
+    expect(third.Action == "")
+}
+
+fn sceneNames() [10]String { ["welcome", "top-bar", "launcher", "dock", "windows", "workspaces", "store", "settings", "help", "done"] }
+
+test "the shipped slides are complete and in order" {
+    var folders = texts.NewList()
+    folders.Append(sourcePath("data/slides"))
+    const slides = loadSlides(folders)
+    expect(slides.Len() == 10)
+    var index = 0
+    for scene in sceneNames() {
+        const slide = testSlide(slides, index)
+        expect(text.Equal(slide.Scene, scene))
+        expect(slide.Title != "" && slide.Body != "")
+        expect(!text.Contains(slide.Body, "{"))
+        index += 1
+    }
+    expect(testSlide(slides, 9).Order > 900)
+}
+
+test "the slides of the program are the shipped ones" {
+    for name in builtinSlideNames() {
+        const file = gio.ReadTextFile(gio.BuildFilename(sourcePath("data/slides"), name), 65536) else { panic("missing slide file") }
+        expect(text.Equal(texts.TrimSpace(file), texts.TrimSpace(builtinSlide(name))))
+    }
+}
+
+test "a text is shortened by whole characters" {
+    expect(firstCharacters("perché no", 6.9) == "perché")
+    expect(characterCount("perché") == 6)
+    expect(firstCharacters("ab", 9.0) == "ab")
+}

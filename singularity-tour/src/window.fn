@@ -1,0 +1,359 @@
+package main
+
+import sinty
+import sinty.collections as col
+import sinty.i18n
+import sit
+import sit.gio as gio
+import std.format
+import std.text
+import texts
+
+struct tourState {
+    slides col.Vec<Slide>
+    current i32
+    setup Option<AgentSetup>
+}
+
+@threadlocal
+var tour tourState = tourState {
+    slides = col.NewVec<Slide>()
+    current = 0
+    setup = .None
+}
+
+fn slideCount() i32 { tour.With(fn(state tourState) i32 { state.slides.Len() }) }
+
+fn currentIndex() i32 { tour.With(fn(state tourState) i32 { state.current }) }
+
+fn slideAt(index i32) Option<Slide> {
+    tour.With(fn(state tourState) Option<Slide> capture(index) {
+        var found Option<Slide> = .None
+        state.slides.Visit(index, fn(slide Slide) void capture(&found) { found = .Some(slide.Clone()) })
+        found
+    })
+}
+
+fn agentSetup() Option<AgentSetup> {
+    tour.With(fn(state tourState) Option<AgentSetup> {
+        sinty.CloneOption<AgentSetup>(state.setup, fn(setup AgentSetup) AgentSetup { setup.share() })
+    })
+}
+
+/// Walks through the slides of the tour.
+struct TourWindow {
+    Shell sinty.AppWindow
+    stack sit.Stack
+    island sinty.StepIsland
+    counter sit.Label
+
+    /// Goes to the slide with an id; an unknown id changes nothing.
+    fn ShowSlide(self, id String) void {
+        var index = 0
+        while index < slideCount() {
+            const slide = slideAt(index) else { return }
+            if text.Equal(slide.Id, id) {
+                self.go(index)
+                return
+            }
+            index += 1
+        }
+    }
+
+    fn go(self, index i32) void {
+        const count = slideCount()
+        if index < 0 || index >= count return
+        const before = currentIndex()
+        self.stack.SetTransitionType(.SlideLeft if index >= before else .SlideRight)
+        tour.Edit(fn(&state tourState) void capture(index) { state.current = index })
+        self.stack.SetVisibleChildName(format.I32(index))
+        self.island.SetStep(index)
+        self.counter.SetLabel(i18n.Fill2(Tr("%d of %d"), format.I32(index + 1), format.I32(count)))
+        self.island.SetBackVisible(index > 0)
+        self.Shell.EnableCommand("previous", index > 0)
+        self.Shell.EnableCommand("next", index < count - 1)
+        self.updateNext()
+    }
+
+    fn previous(self) void { self.go(currentIndex() - 1) }
+
+    fn next(self) void { self.go(currentIndex() + 1) }
+
+    fn updateNext(self) void {
+        const current = currentIndex()
+        if current == 0 {
+            self.island.SetNextLabel(Tr("Start the Tour"))
+            return
+        }
+        if current == slideCount() - 1 {
+            self.island.SetNextLabel(Tr("Done"))
+            return
+        }
+        const slide = slideAt(current) else { return }
+        const waiting = slide.Setup == "agent" && !setupVerified()
+        self.island.SetNextLabel(Tr("Skip") if waiting else Tr("Next"))
+    }
+
+    fn nextClicked(self) void {
+        const current = currentIndex()
+        const slide = slideAt(current) else { return }
+        if slide.Setup == "agent" {
+            match agentSetup() {
+                Some(setup): setup.Commit()
+                None: {}
+            }
+        }
+        if current >= slideCount() - 1 {
+            self.Shell.Window.Close()
+            return
+        }
+        self.go(current + 1)
+    }
+
+    fn skipGroup(self) void {
+        const slide = slideAt(currentIndex()) else { return }
+        if slide.Group == "" {
+            self.next()
+            return
+        }
+        var target = currentIndex()
+        while target < slideCount() - 1 {
+            const shown = slideAt(target) else { break }
+            if !text.Equal(shown.Group, slide.Group) { break }
+            target += 1
+        }
+        self.go(target)
+    }
+
+    fn page(self, slide Slide) sit.WidgetRef {
+        if slide.Setup == "agent" return self.setupPage(slide)
+        const column = sit.NewBox(.Vertical, 0)
+        column.SetValign(.Fill)
+        column.SetMarginStart(40)
+        column.SetMarginEnd(40)
+        column.SetMarginBottom(96)
+        sinty.ApplyTitlebarInset(column)
+
+        const scene = newScene(slide)
+        scene.SetHalign(.Fill)
+        scene.SetVexpand(true)
+        scene.SetMarginTop(24)
+        scene.SetMarginBottom(28)
+        column.Append(scene)
+        column.Append(titleLabel(slide.Title))
+        if slide.Body != "" { column.Append(bodyLabel(slide.Body)) }
+
+        const buttons = sit.NewBox(.Horizontal, 12)
+        buttons.SetHalign(.Center)
+        buttons.SetHomogeneous(true)
+        if slide.Action != "" { buttons.Append(self.actionButton(slide.ActionLabel, slide.Action)) }
+        if slide.SecondaryAction != "" { buttons.Append(self.actionButton(slide.SecondaryLabel, slide.SecondaryAction)) }
+        if slide.Action != "" || slide.SecondaryAction != "" { column.Append(buttons) }
+        sinty.NewClamp(column, 720)
+    }
+
+    fn actionButton(self, label String, command String) sit.Button {
+        const button = sit.NewButtonWithLabel(label)
+        button.AddCssClass("tour-action")
+        const window = self.share()
+        const chosen = text.Copy(command)
+        discard button.OnClicked(fn() void capture(window, $chosen) { window.runAction(chosen) })
+        button
+    }
+
+    fn setupPage(self, slide Slide) sit.WidgetRef {
+        const column = sit.NewBox(.Vertical, 0)
+        column.SetMarginStart(40)
+        column.SetMarginEnd(40)
+        column.SetMarginTop(24)
+        column.SetMarginBottom(110)
+        sinty.ApplyTitlebarInset(column)
+        column.Append(titleLabel(slide.Title))
+        if slide.Body != "" {
+            const body = bodyLabel(slide.Body)
+            body.SetMarginBottom(18)
+            column.Append(body)
+        }
+        const setup = newAgentSetup()
+        const window = self.share()
+        setup.OnVerifiedChanged(fn() void capture(window) { window.updateNext() })
+        column.Append(setup.Root)
+        const held = setup.share()
+        tour.Edit(fn(&state tourState) void capture(held) { state.setup = .Some(held.share()) })
+
+        const scroller = sit.NewScrolledWindow()
+        scroller.SetPolicy(.Never, .Automatic)
+        scroller.SetVexpand(true)
+        scroller.SetChild(sinty.NewClamp(column, 640))
+        scroller.AsWidget()
+    }
+
+    fn runAction(self, command String) void {
+        if command == "skip" {
+            self.skipGroup()
+            return
+        }
+        if text.StartsWith(command, "slide:") {
+            self.ShowSlide(afterPrefix(command, 6))
+            return
+        }
+        const problem = openAction(command)
+        if problem != "" { gio.Warning(programName(), "tour action " + command + ": " + problem) }
+    }
+
+    fn share(self) TourWindow {
+        TourWindow { Shell = self.Shell stack = self.stack island = self.island counter = self.counter }
+    }
+}
+
+fn afterPrefix(value String, length u64) String { texts.Slice(value, length, text.ByteLen(value)) }
+
+/// Starts what a button of a slide names, and tells why it could not.
+fn openAction(command String) String {
+    if text.StartsWith(command, "app:") {
+        var id = afterPrefix(command, 4)
+        if !text.EndsWith(id, ".desktop") { id += ".desktop" }
+        const info = gio.NewDesktopAppInfo(id) else { return "" }
+        return launchInfo(info, "")
+    }
+    if text.StartsWith(command, "settings:") {
+        if sinty.OpenSettings(afterPrefix(command, 9)) return ""
+        return "the desktop shell did not answer"
+    }
+    if text.StartsWith(command, "help:") || text.StartsWith(command, "man:") {
+        const help = gio.NewDesktopAppInfo("dev.sinty.help.desktop")
+        match help {
+            Some(info): { return launchInfo(info, command) }
+            None: {}
+        }
+    }
+    match gio.AppInfoLaunchDefaultForUri(command, launchContext()) {
+        Ok: ""
+        Err(problem): text.Copy(problem.Message)
+    }
+}
+
+fn launchContext() gio.AppLaunchContext {
+    match sit.DisplayGetDefault() {
+        Some(display): display.GetAppLaunchContext()
+        None: gio.NewAppLaunchContext()
+    }
+}
+
+fn launchInfo(info gio.AppInfo, uri String) String {
+    var uris = col.NewVec<String>()
+    if uri != "" { uris.Push(text.Copy(uri)) }
+    match info.LaunchUris(uris, launchContext()) {
+        Ok: ""
+        Err(problem): text.Copy(problem.Message)
+    }
+}
+
+fn titleLabel(value String) sit.Label {
+    const label = sit.NewLabel(value)
+    label.AddCssClass("tour-title")
+    label.SetWrap(true)
+    label.SetJustify(.Center)
+    label
+}
+
+fn bodyLabel(value String) sit.Label {
+    const label = sit.NewLabel(value)
+    label.AddCssClass("tour-body")
+    label.SetWrap(true)
+    label.SetJustify(.Center)
+    label.SetMaxWidthChars(56)
+    label.SetHalign(.Center)
+    label
+}
+
+fn blankSteps(count i32) texts.List {
+    var steps = texts.NewList()
+    var index = 0
+    while index < count {
+        steps.Append("")
+        index += 1
+    }
+    steps
+}
+
+fn NewTourWindow(host sinty.AppHost) TourWindow {
+    const shell = host.NewWindow(Tr("Tour"), 860, 700)
+    const count = tour.Edit(fn(&state tourState) i32 {
+        state.slides = loadDeck()
+        state.current = 0
+        state.setup = .None
+        state.slides.Len()
+    })
+
+    const stack = sit.NewStack()
+    stack.SetHexpand(true)
+    stack.SetVexpand(true)
+    stack.SetTransitionType(.SlideLeftRight)
+    stack.SetTransitionDuration(260)
+    const island = sinty.NewStepIslandOf(blankSteps(count))
+    const window = TourWindow {
+        Shell = shell
+        stack = stack
+        island = island
+        counter = shell.AddBubbleLabel("", true)
+    }
+    var index = 0
+    while index < count {
+        const slide = slideAt(index) else { break }
+        stack.AddNamed(window.page(slide), format.I32(index))
+        index += 1
+    }
+    island.OnBackClicked(fn() void capture(window) { window.previous() })
+    island.OnNextClicked(fn() void capture(window) { window.nextClicked() })
+
+    const overlay = sit.NewOverlay()
+    overlay.AddCssClass("tour-content")
+    overlay.SetChild(stack)
+    overlay.AddOverlay(island.Root)
+    shell.SetContent(overlay)
+
+    const keys = sit.NewEventControllerKey()
+    discard keys.OnKeyPressed(fn(key u32, code u32, state u32) bool capture(window) {
+        discard code
+        discard state
+        if key == sit.KeyRight() || key == sit.KeyPage_Down() {
+            window.next()
+            return true
+        }
+        if key == sit.KeyLeft() || key == sit.KeyPage_Up() {
+            window.previous()
+            return true
+        }
+        if key == sit.KeyEscape() {
+            window.Shell.Window.Close()
+            return true
+        }
+        false
+    })
+    shell.Window.AddController(keys)
+
+    shell.AddCommand("close", fn() void capture(shell) { shell.Window.Close() })
+    shell.AddCommand("previous", fn() void capture(window) { window.previous() })
+    shell.EnableCommand("previous", false)
+    shell.AddCommand("next", fn() void capture(window) { window.next() })
+    shell.EnableCommand("next", false)
+
+    if count == 0 {
+        window.counter.SetVisible(false)
+        const welcome = sinty.NewWelcomePage("dev.sinty.tour", Tr("Tour"), Tr("No tour on this system."))
+        welcome.AddAction("dev.sinty.help", Tr("Open Help"), "", fn() void capture(window) { window.runAction("help:singularity") })
+        welcome.AddAction("user-desktop", Tr("Close"), "", fn() void capture(shell) { shell.Window.Close() })
+        shell.SetContent(welcome.Root)
+        return window
+    }
+    window.go(0)
+    discard shell.Window.OnNotify("is-active", fn() void capture(shell) {
+        if !shell.Window.IsActive() return
+        discard sit.AddTimeout(0, 500, fn() bool {
+            startDesktopShots()
+            false
+        })
+    })
+    window
+}

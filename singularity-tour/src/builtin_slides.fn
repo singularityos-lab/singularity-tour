@@ -1,0 +1,97 @@
+package main
+
+fn builtinSlideNames() [10]String {
+    [
+        "10-welcome.slide",
+        "20-top-bar.slide",
+        "30-launcher.slide",
+        "40-dock.slide",
+        "50-windows.slide",
+        "60-workspaces.slide",
+        "70-store.slide",
+        "80-settings.slide",
+        "90-help.slide",
+        "99-done.slide"
+    ]
+}
+
+/// The slides the program carries, for systems where none are installed; data/slides has the same text.
+fn builtinSlide(name String) String {
+    if name == "10-welcome.slide" {
+        return "[Slide]\n" +
+            "Order=10\n" +
+            "Title=Welcome to Singularity\n" +
+            "Body=The basics of the {os} desktop.\n" +
+            "Scene=welcome\n"
+    }
+    if name == "20-top-bar.slide" {
+        return "[Slide]\n" +
+            "Order=20\n" +
+            "Title=The Top Bar\n" +
+            "Body=Left: menus of the active app. Clock: calendar. Bell: notifications. Status icons: quick settings.\n" +
+            "Scene=top-bar\n"
+    }
+    if name == "30-launcher.slide" {
+        return "[Slide]\n" +
+            "Order=30\n" +
+            "Title=Find Anything\n" +
+            "Body=Super opens the launcher. Type the name of an app, file or setting; Enter opens the first result.\n" +
+            "Scene=launcher\n"
+    }
+    if name == "40-dock.slide" {
+        return "[Slide]\n" +
+            "Order=40\n" +
+            "Title=The Dock\n" +
+            "Body=Pinned and open apps. A dot marks running apps. Right-click to pin an app or open a new window.\n" +
+            "Scene=dock\n"
+    }
+    if name == "50-windows.slide" {
+        return "[Slide]\n" +
+            "Order=50\n" +
+            "Title=Arrange Your Windows\n" +
+            "Body=Super+arrow keys snap a window to half the screen. Super+R tiles every window of the workspace.\n" +
+            "Scene=windows\n"
+    }
+    if name == "60-workspaces.slide" {
+        return "[Slide]\n" +
+            "Order=60\n" +
+            "Title=Workspaces\n" +
+            "Body=Super+W shows every workspace. Swipe sideways on the touchpad to switch.\n" +
+            "Scene=workspaces\n"
+    }
+    if name == "70-store.slide" {
+        return "[Slide]\n" +
+            "Order=70\n" +
+            "Title=Get More Apps\n" +
+            "Body=Each app lists its screenshots and requested permissions before you install it.\n" +
+            "Scene=store\n" +
+            "Action=app:dev.sinty.store\n" +
+            "ActionLabel=Open Store\n"
+    }
+    if name == "80-settings.slide" {
+        return "[Slide]\n" +
+            "Order=80\n" +
+            "Title=Appearance\n" +
+            "Body=Wallpaper, accent color, light or dark style, dock and top bar.\n" +
+            "Scene=settings\n" +
+            "Action=settings:desktop\n" +
+            "ActionLabel=Open Settings\n"
+    }
+    if name == "90-help.slide" {
+        return "[Slide]\n" +
+            "Order=90\n" +
+            "Title=Help\n" +
+            "Body=Guides for the desktop and apps, and the manual of every command.\n" +
+            "Scene=help\n" +
+            "Action=help:singularity\n" +
+            "ActionLabel=Open Help\n"
+    }
+    if name == "99-done.slide" {
+        return "[Slide]\n" +
+            "Order=990\n" +
+            "Title=Done\n" +
+            "Body=The launcher reopens this tour at any time.\n" +
+            "Scene=done\n"
+    }
+    ""
+}
