@@ -1,0 +1,189 @@
+package tourwidget
+
+import sinty
+import sinty.cells
+import sinty.collections as col
+import sinty.i18n
+import sit
+import sit.gio as gio
+import std.io
+import std.text
+
+fn tr(message String) String { i18n.TrIn("singularity-tour", message) }
+
+/// Creates the provider of the tip of the day.
+fn NewTipProvider() sinty.OverviewWidgetProvider {
+    var sizes = col.NewVec<sinty.WidgetSize>()
+    sizes.Push(sinty.NewWidgetSize(2, 1))
+    sinty.NewOverviewWidgetProvider("tour.tip-of-the-day", "dev.sinty.tour", tr("Tip of the Day"), "dialog-information-symbolic", sizes,
+        fn(instance String, size sinty.WidgetSize, $config Option<sinty.Variant>) sit.WidgetRef {
+            discard instance
+            discard size
+            discard config
+            newTipWidget()
+        },
+        fn(instance String) void { discard instance },
+        fn(instance String) bool {
+            discard instance
+            false
+        })
+}
+
+/// A tip: the keys to press, or an icon, what they do and the slide that tells more.
+struct Tip {
+    Keys String
+    Icon String
+    Text String
+    Slide String
+}
+
+fn TipCount() i32 { 9 }
+
+/// The tip at a place of the list.
+fn TipAt(index i32) Tip {
+    if index == 0 return newTip("Super", "", tr("Open the launcher and type the name of an app, a file or a setting."), "30-launcher")
+    if index == 1 return newTip("Super Tab", "", tr("Open the command palette to run any command."), "30-launcher")
+    if index == 2 return newTip("Super W", "", tr("See every workspace at once."), "60-workspaces")
+    if index == 3 return newTip("", "input-touchpad-symbolic", tr("Swipe sideways on the touchpad to move between workspaces."), "60-workspaces")
+    if index == 4 return newTip("Super Left", "", tr("Snap a window to half of the screen with Super and the arrow keys."), "50-windows")
+    if index == 5 return newTip("Super R", "", tr("Arrange every window of the workspace in a grid."), "50-windows")
+    if index == 6 return newTip("Super D", "", tr("Show the desktop."), "50-windows")
+    if index == 7 return newTip("", "input-mouse-symbolic", tr("Right-click an app in the dock to keep it there or open a new window."), "40-dock")
+    newTip("", "x-office-calendar-symbolic", tr("Click the clock in the top bar to open the calendar."), "20-top-bar")
+}
+
+fn newTip(keys String, icon String, words String, slide String) Tip {
+    Tip { Keys = text.Copy(keys) Icon = text.Copy(icon) Text = text.Copy(words) Slide = text.Copy(slide) }
+}
+
+/// The place of the tip for a day of a year.
+fn TipOfDay(year i32, day i32) i32 { (year * 366 + day) % TipCount() }
+
+fn today() i32 {
+    const now = gio.NewDateTimeNowLocal() else { return 0 }
+    TipOfDay(now.GetYear(), now.GetDayOfYear())
+}
+
+/// The words on the cap of a key.
+fn KeyLabel(key String) String {
+    if key == "Super" return tr("Super")
+    if key == "Tab" return tr("Tab")
+    if key == "Left" return tr("Arrows")
+    text.Copy(key)
+}
+
+struct tipState {
+    timer u32
+    shown i32
+}
+
+fn newTipWidget() sit.WidgetRef {
+    const card = sit.NewBox(.Vertical, 0)
+    card.AddCssClass("overview-widget-card")
+    card.SetHexpand(true)
+    card.SetVexpand(true)
+    const button = sit.NewButton()
+    button.SetHasFrame(false)
+    button.AddCssClass("flat")
+    button.SetHexpand(true)
+    button.SetVexpand(true)
+    button.SetTooltipText(tr("Open in the Tour"))
+    discard button.OnClicked(fn() void capture(button) { openSlide(button) })
+    card.Append(button)
+    const state = cells.NewCell<tipState>(tipState { timer = 0 shown = -1 })
+    const starting = state.Clone()
+    discard card.OnMap(fn() void capture(button, $starting) {
+        showToday(button, starting)
+        if cells.Read(starting, fn(data tipState) u32 { data.timer }) != 0 return
+        const ticking = starting.Clone()
+        const timer = sit.AddTimeoutSeconds(sit.PriorityDefault(), 600, fn() bool capture(button, $ticking) {
+            showToday(button, ticking)
+            true
+        })
+        starting.Edit(fn(&data tipState) void capture(timer) { data.timer = timer })
+    })
+    discard card.OnUnmap(fn() void capture($state) {
+        const timer = cells.Read(state, fn(data tipState) u32 { data.timer })
+        if timer != 0 { discard sit.RemoveSource(timer) }
+        state.Edit(fn(&data tipState) void { data.timer = 0 })
+    })
+    card.AsWidget()
+}
+
+fn showToday(button sit.Button, state cells.Cell<tipState>) void {
+    const index = today()
+    if cells.Read(state, fn(data tipState) i32 { data.shown }) == index return
+    state.Edit(fn(&data tipState) void capture(index) { data.shown = index })
+    button.SetChild(tipContent(TipAt(index)))
+}
+
+fn tipContent(tip Tip) sit.Box {
+    const box = sit.NewBox(.Horizontal, 14)
+    box.SetMarginStart(10)
+    box.SetMarginEnd(10)
+    box.SetMarginTop(6)
+    box.SetMarginBottom(6)
+    box.SetValign(.Center)
+    const keys = sit.NewBox(.Horizontal, 4)
+    keys.SetValign(.Center)
+    if tip.Keys != "" {
+        for key in cells.Split(tip.Keys, " ", 0).Items() { keys.Append(keyCap(key)) }
+    } else {
+        const icon = sit.NewImageFromIconName(tip.Icon)
+        icon.SetPixelSize(32)
+        keys.Append(icon)
+    }
+    box.Append(keys)
+    const words = sit.NewBox(.Vertical, 2)
+    words.SetValign(.Center)
+    words.SetHexpand(true)
+    const title = sit.NewLabel(tr("Tip of the Day"))
+    title.AddCssClass("caption-heading")
+    title.AddCssClass("dim-label")
+    title.SetXalign(0.0)
+    words.Append(title)
+    const body = sit.NewLabel(tip.Text)
+    body.SetXalign(0.0)
+    body.SetWrap(true)
+    body.SetLines(2)
+    body.SetEllipsize(.End)
+    words.Append(body)
+    box.Append(words)
+    box
+}
+
+fn keyCap(key String) sit.Box {
+    const cap = sit.NewLabel(KeyLabel(key))
+    cap.AddCssClass("heading")
+    cap.SetWidthChars(2)
+    cap.SetSizeRequest(-1, 34)
+    cap.SetMarginStart(10)
+    cap.SetMarginEnd(10)
+    const pad = sit.NewBox(.Horizontal, 0)
+    pad.AddCssClass("overview-widget-tile")
+    pad.Append(cap)
+    pad
+}
+
+fn tourProgram() String {
+    const info = gio.NewDesktopAppInfo("dev.sinty.tour.desktop") else { return "singularity-tour" }
+    const program = info.GetExecutable() else { return "singularity-tour" }
+    program
+}
+
+/// The command that opens the tour at a slide.
+fn SlideCommand(program String, slide String) String { gio.ShellQuote(program) + " --slide=" + gio.ShellQuote(slide) }
+
+fn openSlide(button sit.Button) void {
+    const command = SlideCommand(tourProgram(), TipAt(today()).Slide)
+    const app = gio.AppInfoCreateFromCommandline(command, .None, 0) else problem {
+        warnTip(problem.Message)
+        return
+    }
+    match app.LaunchUris(col.NewVec<String>(), button.GetDisplay().GetAppLaunchContext()) {
+        Ok: {}
+        Err(problem): { warnTip(problem.Message) }
+    }
+}
+
+fn warnTip(message String) void { discard io.WriteStderrText("Tip widget: " + message + "\n") }

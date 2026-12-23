@@ -1,0 +1,27 @@
+package tourwidget
+
+test "the tip changes every day and comes back after the last one" {
+    const first = TipOfDay(2026, 100)
+    expect(TipOfDay(2026, 101) == (first + 1) % TipCount())
+    expect(TipOfDay(2026, 100 + TipCount()) == first)
+    expect(TipOfDay(2026, 357) == (2026 * 366 + 357) % 9)
+}
+
+test "every tip has words, a slide and either keys or an icon" {
+    for index in range(0, TipCount(), 1) {
+        const tip = TipAt(index)
+        expect(tip.Text != "" && tip.Slide != "")
+        expect((tip.Keys == "") != (tip.Icon == ""))
+    }
+    expect(TipAt(4).Keys == "Super Left")
+    expect(TipAt(8).Slide == "20-top-bar")
+}
+
+test "the arrow key has a name and letters stay as they are" {
+    expect(KeyLabel("Left") == "Arrows")
+    expect(KeyLabel("W") == "W")
+}
+
+test "the command that opens a slide is quoted" {
+    expect(SlideCommand("/opt/my apps/tour", "20-top-bar") == "'/opt/my apps/tour' --slide='20-top-bar'")
+}

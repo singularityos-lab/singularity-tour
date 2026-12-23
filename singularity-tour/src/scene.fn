@@ -1050,7 +1050,7 @@ struct scenePainter {
         const h = 250.0
         self.window(cr, x, y, w, h, "blank")
         const senders = ["Anna", "Weekly Deals", "Bank", "News Digest", "Shop Offers", "Marco"]
-                const tint = span(t, 0.25, 0.45)
+        const tint = span(t, 0.25, 0.45)
         const gone = span(t, 0.7, 0.85)
         var rowY = y + 40.0
         for i in [0, 1, 2, 3, 4, 5] {

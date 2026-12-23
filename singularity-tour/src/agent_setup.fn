@@ -205,16 +205,16 @@ struct AgentSetup {
             self.checkRow.SetSubtitle(Tr("Paste the API key first"))
             return
         }
-        const setup = self.share()
+        const page = self.share()
         const target = text.Copy(provider)
         discard sinty.RunWithResult<bool>(
             fn() bool capture($target, $key) { storeKey(target, key) },
-            fn(stored bool) void capture(setup, $provider, $model) {
+            fn(stored bool) void capture(page, $provider, $model) {
                 if !stored {
-                    setup.checkRow.SetSubtitle(Tr("The keyring rejected the key"))
+                    page.checkRow.SetSubtitle(Tr("The keyring rejected the key"))
                     return
                 }
-                setup.askModel(provider, model)
+                page.askModel(provider, model)
             }
         )
     }
@@ -395,7 +395,7 @@ fn newAgentSetup() AgentSetup {
     behaviour.AddRow(backgroundRow.AsWidget())
     root.Append(behaviour.Root)
 
-    const setup = AgentSetup {
+    const page = AgentSetup {
         Root = root
         providerRow = providerRow
         modelRow = modelRow
@@ -408,20 +408,20 @@ fn newAgentSetup() AgentSetup {
         voiceRow = voiceRow
         backgroundRow = backgroundRow
     }
-    providerRow.OnSelected(fn(value String) void capture(setup) {
+    providerRow.OnSelected(fn(value String) void capture(page) {
         discard value
-        setup.providerChanged()
+        page.providerChanged()
     })
-    modelRow.OnChanged(fn() void capture(setup) { setup.reset() })
-    keyRow.OnChanged(fn() void capture(setup) { setup.reset() })
-    discard loginButton.OnClicked(fn() void capture(setup) { setup.signIn() })
-    discard checkButton.OnClicked(fn() void capture(setup) { setup.Check() })
+    modelRow.OnChanged(fn() void capture(page) { page.reset() })
+    keyRow.OnChanged(fn() void capture(page) { page.reset() })
+    discard loginButton.OnClicked(fn() void capture(page) { page.signIn() })
+    discard checkButton.OnClicked(fn() void capture(page) { page.Check() })
     discard root.OnDestroy(fn() void { stopCheck() })
-    setup.load()
-    setup.providerChanged()
+    page.load()
+    page.providerChanged()
     modeRow.OnSelected(fn(value String) void {
         discard value
         setup.Edit(fn(&state setupState) void { state.keptMode = .None })
     })
-    setup
+    page
 }
