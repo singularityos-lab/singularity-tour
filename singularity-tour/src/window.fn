@@ -28,6 +28,7 @@ fn currentIndex() i32 { tour.With(fn(state tourState) i32 { state.current }) }
 
 fn slideAt(index i32) Option<Slide> {
     tour.With(fn(state tourState) Option<Slide> capture(index) {
+        if index < 0 || index >= state.slides.Len() return .None
         var found Option<Slide> = .None
         state.slides.Visit(index, fn(slide Slide) void capture(&found) { found = .Some(slide.Clone()) })
         found
