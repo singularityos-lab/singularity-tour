@@ -98,6 +98,7 @@ struct scenePainter {
     accent sit.Rgba
     phase f64
     clock f64
+    wave f64
     barH f64
     dockX f64
     dockY f64
@@ -107,7 +108,7 @@ struct scenePainter {
     fn paint(&self, cr sit.Canvas) void {
         if self.kind == "welcome" {
             self.glowBackground(cr)
-            self.orbit(cr)
+            if self.wave >= 0.0 { paintPixelWave(cr, self.accent, self.wave) } else { self.orbit(cr) }
             return
         }
         if self.kind == "top-bar" {
@@ -1293,6 +1294,15 @@ struct sceneState {
     clock f64
     phase f64
     tick u32
+    builds bool
+    began f64
+}
+
+/// The seconds since the wave of the first slide began: past the end without animations, -1 on the slides without one.
+fn waveSeconds(state sceneState) f64 {
+    if !state.builds return -1.0
+    if state.tick == 0 || state.began < 0.0 return waveBuilt() + 1.0
+    state.clock - state.began
 }
 
 @threadlocal
@@ -1306,8 +1316,10 @@ fn paintScene(key String, widget sit.Widget, canvas sit.Canvas, dx f64, dy f64, 
     var kind = ""
     var clock = 0.0
     var phase = 0.0
-    editScene(key, fn(&state sceneState) void capture(&kind, &clock, &phase) {
+    var wave = -1.0
+    editScene(key, fn(&state sceneState) void capture(&kind, &clock, &phase, &wave) {
         kind = text.Copy(state.kind)
+        wave = waveSeconds(state)
         clock = state.clock
         phase = state.phase
     })
@@ -1318,6 +1330,7 @@ fn paintScene(key String, widget sit.Widget, canvas sit.Canvas, dx f64, dy f64, 
         accent = widget.GetColor()
         phase = phase
         clock = clock
+        wave = wave
         barH = 20.0
         dockX = 195.0
         dockY = 354.0
@@ -1341,7 +1354,9 @@ fn drawScene(key String, widget sit.Widget, snapshot sit.Snapshot, across i32, d
     var picture Option<sit.Texture> = .None
     var icon Option<sit.IconPaintable> = .None
     var kind = ""
-    editScene(key, fn(&state sceneState) void capture(&picture, &icon, &kind) {
+    var wave = -1.0
+    editScene(key, fn(&state sceneState) void capture(&picture, &icon, &kind, &wave) {
+        wave = waveSeconds(state)
         picture = state.picture
         icon = state.icon
         kind = text.Copy(state.kind)
@@ -1360,11 +1375,16 @@ fn drawScene(key String, widget sit.Widget, snapshot sit.Snapshot, across i32, d
     if kind == "welcome" || kind == "" {
         match icon {
             Some(shown): {
-                const size = 132.0 * scale
-                snapshot.Save()
-                snapshot.Translate(dx + (wide - size) / 2.0, dy + (tall - size) / 2.0)
-                snapshot.AppendPaintable(shown, size, size)
-                snapshot.Restore()
+                const size = (if wave >= 0.0 { waveLogoSize() } else { 132.0 }) * scale
+                const visible = if wave >= 0.0 { waveLogoShown(wave) } else { 1.0 }
+                if visible > 0.0 {
+                    snapshot.Save()
+                    snapshot.Translate(dx + (wide - size) / 2.0, dy + (tall - size) / 2.0)
+                    snapshot.PushOpacity(visible)
+                    snapshot.AppendPaintable(shown, size, size)
+                    snapshot.Pop()
+                    snapshot.Restore()
+                }
             }
             None: {}
         }
@@ -1405,6 +1425,8 @@ fn newScene(slide Slide) sit.WidgetRef {
             clock = 0.0
             phase = 0.0
             tick = 0
+            builds = slide.Scene == "welcome" && iconName == "emblem-singularity"
+            began = -1.0
         })
     })
     custom.OnMeasure(fn(orientation sit.Orientation, extent i32) sit.CustomMeasure {
@@ -1437,12 +1459,16 @@ fn startScene(key String, widget sit.WidgetRef) void {
         const seconds = reals.Of(frames.GetFrameTime()) / 1000000.0
         editScene(running, fn(&state sceneState) void capture(seconds) {
             state.clock = seconds
+            if state.began < 0.0 { state.began = seconds }
             state.phase = math.Mod(seconds, 2.4) / 2.4
         })
         widget.QueueDraw()
         true
     })
-    editScene(key, fn(&state sceneState) void capture(tick) { state.tick = tick })
+    editScene(key, fn(&state sceneState) void capture(tick) {
+        state.tick = tick
+        state.began = -1.0
+    })
 }
 
 fn stopScene(key String, widget sit.WidgetRef) void {

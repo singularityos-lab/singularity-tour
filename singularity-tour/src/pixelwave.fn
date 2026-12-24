@@ -1,0 +1,132 @@
+package main
+
+import reals
+import sinty.numeric as math
+import sit
+
+/// The side of one pixel of the wave.
+fn waveCell() f64 { 8.0 }
+
+/// The width of the logo in the scene.
+fn waveLogoSize() f64 { 168.0 }
+
+/// How far the front of the wave goes in a second.
+fn waveSpeed() f64 { 430.0 }
+
+/// The seconds a pixel of the logo takes to settle after the front passed.
+fn wavePixelSeconds() f64 { 0.8 }
+
+/// The second in which the pixels start to turn into the drawn logo.
+fn waveBuilt() f64 { 2.05 }
+
+/// How much of the drawn logo shows after some seconds.
+fn waveLogoShown(seconds f64) f64 { span(seconds, waveBuilt(), waveBuilt() + 0.5) }
+
+/// The position of the front of the wave at a height.
+fn waveFront(y f64, seconds f64) f64 {
+    -120.0 + waveSpeed() * seconds + 34.0 * math.Sin(y * 0.018 + seconds * 2.1) + 14.0 * math.Sin(y * 0.045 - seconds * 3.0)
+}
+
+/// How bright the water is at a distance behind the front, or ahead of it when negative.
+fn waveWater(behind f64) f64 {
+    if behind < 0.0 return ease(1.0 + behind / 44.0)
+    math.Exp(-behind / 95.0) * (0.72 + 0.28 * math.Cos(behind * 0.07))
+}
+
+/// A steady number between 0 and 1 for each pixel.
+fn waveGrain(column i32, row i32) f64 {
+    const mixed = math.Real(column) * 12.9898 + math.Real(row) * 78.233
+    const wide = math.Sin(mixed) * 43758.5453
+    wide - reals.Floor(wide)
+}
+
+/// The brightness of the logo at a point of its 470 by 470 drawing; -1 outside.
+fn waveLogoShade(x f64, y f64) f64 {
+    const across = x - 235.0
+    const down = y - 235.0
+    const distance = across * across + down * down
+    if distance > 235.0 * 235.0 || distance < 139.0 * 139.0 return -1.0
+    const front = (x - 130.0) * 0.86 - (y - 81.0) * 0.94
+    if front > 0.0 return 1.0
+    reals.Clamped((x * 0.35 + y * 0.94 - 90.0) / 380.0, 0.0, 1.0)
+}
+
+/// Draws the water of one wave; strength fades the waves that follow the first.
+fn paintWater(cr sit.Canvas, accent sit.Rgba, seconds f64, strength f64) void {
+    const cell = waveCell()
+    const half = sceneHeight() / 2.0
+    var row = 0
+    while row < 50 {
+        const y = (math.Real(row) + 0.5) * cell
+        const front = waveFront(y, seconds)
+        const middle = 1.0 - 0.5 * math.Abs(y - half) / half
+        var column = 0
+        while column < 80 {
+            const x = (math.Real(column) + 0.5) * cell
+            const behind = front - x
+            column += 1
+            if behind < -44.0 || behind > 330.0 { continue }
+            const water = waveWater(behind) * middle * (0.68 + 0.32 * waveGrain(column, row))
+            if water < 0.03 { continue }
+            const side = (cell - 1.0) * (0.3 + 0.7 * water)
+            const foam = water * water * 0.55
+            cr.Rectangle(x - side / 2.0, y - side / 2.0, side, side)
+            cr.SetSourceRgba(
+                accent.Red + (1.0 - accent.Red) * foam,
+                accent.Green + (1.0 - accent.Green) * foam,
+                accent.Blue + (1.0 - accent.Blue) * foam,
+                water * strength
+            )
+            cr.Fill()
+        }
+        row += 1
+    }
+}
+
+/// Draws the pixels of the logo that the wave left so far.
+fn paintLogoPixels(cr sit.Canvas, accent sit.Rgba, seconds f64) void {
+    const shown = 1.0 - waveLogoShown(seconds)
+    if shown <= 0.0 return
+    const cell = waveCell()
+    const size = waveLogoSize()
+    const left = (sceneWidth() - size) / 2.0
+    const top = (sceneHeight() - size) / 2.0
+    const count = math.IntOf(reals.Whole(size / cell))
+    var row = 0
+    while row < count {
+        var column = 0
+        while column < count {
+            const across = (math.Real(column) + 0.5) * cell
+            const down = (math.Real(row) + 0.5) * cell
+            const shade = waveLogoShade(across / size * 470.0, down / size * 470.0)
+            const x = left + across
+            const y = top + down
+            column += 1
+            if shade < 0.0 { continue }
+            const since = (waveFront(y, seconds) - x) / waveSpeed()
+            if since <= 0.0 { continue }
+            const part = reals.Clamped(since / (wavePixelSeconds() * (0.8 + 0.4 * waveGrain(column, row))), 0.0, 1.0)
+            const settled = 1.0 - (1.0 - part) * (1.0 - part) * (1.0 - part)
+            const swell = 1.0 + 0.45 * math.Sin(part * math.Pi()) * (1.0 - part)
+            const side = (cell - 0.6 * shown) * reals.Clamped(part * 3.0, 0.0, 1.0) * swell
+            const dx = 42.0 * (1.0 - settled)
+            const dy = 24.0 * (1.0 - settled) * math.Sin(y * 0.05 + seconds * 3.0)
+            cr.Rectangle(x + dx - side / 2.0, y + dy - side / 2.0, side, side)
+            cr.SetSourceRgba(
+                accent.Red + (shade - accent.Red) * settled,
+                accent.Green + (shade - accent.Green) * settled,
+                accent.Blue + (shade - accent.Blue) * settled,
+                shown
+            )
+            cr.Fill()
+        }
+        row += 1
+    }
+}
+
+/// Draws the wave that builds the logo, then a fainter one now and then.
+fn paintPixelWave(cr sit.Canvas, accent sit.Rgba, seconds f64) void {
+    if seconds < 3.0 { paintWater(cr, accent, seconds, 0.9) }
+    if seconds >= 3.6 { paintWater(cr, accent, math.Mod(seconds - 3.6, 5.5), 0.32) }
+    paintLogoPixels(cr, accent, seconds)
+}

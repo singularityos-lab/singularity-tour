@@ -62,3 +62,14 @@ test "a text is shortened by whole characters" {
     expect(characterCount("perché") == 6)
     expect(firstCharacters("ab", 9.0) == "ab")
 }
+
+test "the wave leaves the whole logo behind" {
+    expect(waveLogoShade(235.0, 235.0) < 0.0)
+    expect(waveLogoShade(5.0, 5.0) < 0.0)
+    expect(waveLogoShade(420.0, 235.0) == 1.0)
+    expect(waveLogoShade(50.0, 235.0) >= 0.0)
+    expect(waveLogoShown(0.0) == 0.0)
+    expect(waveLogoShown(waveBuilt() + 1.0) == 1.0)
+    const last = (sceneWidth() + waveLogoSize()) / 2.0
+    expect((waveFront(sceneHeight() / 2.0, waveBuilt()) - last) / waveSpeed() > 0.5)
+}
