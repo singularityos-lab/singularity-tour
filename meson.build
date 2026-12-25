@@ -60,6 +60,7 @@ elif foundation_binary == ''
     check: true).stdout().strip()
   build_env = environment()
   build_env.prepend('CPATH', headers.replace('-I', '').replace(' ', ':'))
+  run_command('foundation', 'package', 'prepare', meson.current_source_dir() / 'singularity-tour', check: true)
   custom_target('singularity-tour',
     output: 'singularity-tour',
     command: [foundationc, 'build', meson.current_source_dir() / 'singularity-tour',
@@ -81,6 +82,7 @@ endif
 foundation_widget = get_option('foundation_widget')
 
 if not get_option('legacy_vala') and foundation_widget == ''
+  run_command('foundation', 'package', 'prepare', meson.current_source_dir() / 'widget', check: true)
   widget_bundle = custom_target('widget-bundle',
     output: 'widget-bundle',
     command: [find_program('foundationc'), 'build-library', meson.current_source_dir() / 'widget',
