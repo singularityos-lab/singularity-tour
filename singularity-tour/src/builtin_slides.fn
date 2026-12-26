@@ -20,7 +20,7 @@ fn builtinSlide(name String) String {
     if name == "10-welcome.slide" {
         return "[Slide]\n" +
             "Order=10\n" +
-            "Title=Welcome to Singularity\n" +
+            "Title=Welcome to Sinty\n" +
             "Body=The basics of the {os} desktop.\n" +
             "Scene=welcome\n"
     }

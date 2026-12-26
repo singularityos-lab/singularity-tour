@@ -3,6 +3,7 @@ package main
 import keyfile
 import sinty
 import sinty.collections as col
+import sinty.system as system
 import sit.gio as gio
 import std.text
 import texts
@@ -45,7 +46,7 @@ struct Slide {
 fn slideSuffix() String { ".slide" }
 
 fn OsName() String {
-    const name = gio.GetOsInfo(gio.OsInfoKeyName()) else { "" }
+    const name = system.HostOsReleaseValue("NAME")
     if name == "" return "Linux"
     name
 }
