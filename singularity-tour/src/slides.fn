@@ -51,7 +51,13 @@ fn OsName() String {
     name
 }
 
-fn expandSlide(value String) String { texts.Replace(value, "{os}", OsName()) }
+/// The product the person is using: the whole system on Sinty OS, the desktop on any other distribution.
+fn ProductName() String {
+    if system.IsSintyOs() return "Sinty OS"
+    "Sinty Desktop"
+}
+
+fn expandSlide(value String) String { texts.Replace(texts.Replace(value, "{os}", OsName()), "{product}", ProductName()) }
 
 /// The text of an optional key: empty when it is missing, nothing when it cannot be read.
 fn slideText(file keyfile.KeyFile, key String, localized bool) Option<String> {

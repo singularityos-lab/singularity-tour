@@ -1,5 +1,5 @@
 [Slide]
 Order=10
-Title=Welcome to Sinty
-Body=The basics of the {os} desktop.
+Title=Welcome to {product}
+Body=How the top bar, the launcher, the dock and the windows work.
 Scene=welcome
