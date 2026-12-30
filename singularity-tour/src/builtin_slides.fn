@@ -21,76 +21,122 @@ fn builtinSlide(name String) String {
         return "[Slide]\n" +
             "Order=10\n" +
             "Title=Welcome to {product}\n" +
+            "Title[es]=Te damos la bienvenida a {product}\n" +
+            "Title[it]=Benvenuto in {product}\n" +
             "Body=How the top bar, the launcher, the dock and the windows work.\n" +
+            "Body[es]=Cómo funcionan la barra superior, el lanzador, el dock y las ventanas.\n" +
+            "Body[it]=Come funzionano la barra in alto, il launcher, la dock e le finestre.\n" +
             "Scene=welcome\n"
     }
     if name == "20-top-bar.slide" {
         return "[Slide]\n" +
             "Order=20\n" +
             "Title=The Top Bar\n" +
+            "Title[es]=La barra superior\n" +
+            "Title[it]=La barra in alto\n" +
             "Body=Left: menus of the active app. Clock: calendar. Bell: notifications. Status icons: quick settings.\n" +
+            "Body[es]=A la izquierda: los menús de la aplicación activa. Reloj: calendario. Campana: notificaciones. Iconos de estado: ajustes rápidos.\n" +
+            "Body[it]=A sinistra: i menu dell'app attiva. Orologio: calendario. Campanella: notifiche. Icone di stato: impostazioni rapide.\n" +
             "Scene=top-bar\n"
     }
     if name == "30-launcher.slide" {
         return "[Slide]\n" +
             "Order=30\n" +
             "Title=Find Anything\n" +
+            "Title[es]=Encuentra cualquier cosa\n" +
+            "Title[it]=Trova qualsiasi cosa\n" +
             "Body=Super opens the launcher. Type the name of an app, file or setting; Enter opens the first result.\n" +
+            "Body[es]=Super abre el lanzador. Escribe el nombre de una aplicación, un archivo o un ajuste; Intro abre el primer resultado.\n" +
+            "Body[it]=Super apre il launcher. Scrivi il nome di un'app, di un file o di un'impostazione; Invio apre il primo risultato.\n" +
             "Scene=launcher\n"
     }
     if name == "40-dock.slide" {
         return "[Slide]\n" +
             "Order=40\n" +
             "Title=The Dock\n" +
+            "Title[es]=El dock\n" +
+            "Title[it]=La dock\n" +
             "Body=Pinned and open apps. A dot marks running apps. Right-click to pin an app or open a new window.\n" +
+            "Body[es]=Aplicaciones fijadas y abiertas. Un punto marca las que están en ejecución. Clic derecho para fijar una aplicación o abrir una ventana nueva.\n" +
+            "Body[it]=App fissate e aperte. Un punto segna quelle in esecuzione. Clic destro per fissare un'app o aprire una nuova finestra.\n" +
             "Scene=dock\n"
     }
     if name == "50-windows.slide" {
         return "[Slide]\n" +
             "Order=50\n" +
             "Title=Arrange Your Windows\n" +
+            "Title[es]=Organiza tus ventanas\n" +
+            "Title[it]=Disponi le finestre\n" +
             "Body=Super+arrow keys snap a window to half the screen. Super+R tiles every window of the workspace.\n" +
+            "Body[es]=Super+flechas ajusta una ventana a media pantalla. Super+R coloca en mosaico todas las ventanas del espacio de trabajo.\n" +
+            "Body[it]=Super+frecce aggancia una finestra a metà schermo. Super+R affianca tutte le finestre dello spazio di lavoro.\n" +
             "Scene=windows\n"
     }
     if name == "60-workspaces.slide" {
         return "[Slide]\n" +
             "Order=60\n" +
             "Title=Workspaces\n" +
+            "Title[es]=Espacios de trabajo\n" +
+            "Title[it]=Spazi di lavoro\n" +
             "Body=Super+W shows every workspace. Swipe sideways on the touchpad to switch.\n" +
+            "Body[es]=Super+W muestra todos los espacios de trabajo. Desliza de lado en el panel táctil para cambiar.\n" +
+            "Body[it]=Super+W mostra tutti gli spazi di lavoro. Scorri di lato sul touchpad per cambiare.\n" +
             "Scene=workspaces\n"
     }
     if name == "70-store.slide" {
         return "[Slide]\n" +
             "Order=70\n" +
             "Title=Get More Apps\n" +
+            "Title[es]=Más aplicaciones\n" +
+            "Title[it]=Altre app\n" +
             "Body=Each app lists its screenshots and requested permissions before you install it.\n" +
+            "Body[es]=De cada aplicación ves las capturas y los permisos que pide antes de instalarla.\n" +
+            "Body[it]=Di ogni app vedi immagini e permessi richiesti prima di installarla.\n" +
             "Scene=store\n" +
             "Action=app:dev.sinty.store\n" +
-            "ActionLabel=Open Store\n"
+            "ActionLabel=Open Store\n" +
+            "ActionLabel[es]=Abrir Store\n" +
+            "ActionLabel[it]=Apri Store\n"
     }
     if name == "80-settings.slide" {
         return "[Slide]\n" +
             "Order=80\n" +
             "Title=Appearance\n" +
+            "Title[es]=Apariencia\n" +
+            "Title[it]=Aspetto\n" +
             "Body=Wallpaper, accent color, light or dark style, dock and top bar.\n" +
+            "Body[es]=Fondo, color de énfasis, estilo claro u oscuro, dock y barra superior.\n" +
+            "Body[it]=Sfondo, colore di risalto, stile chiaro o scuro, dock e barra in alto.\n" +
             "Scene=settings\n" +
             "Action=settings:desktop\n" +
-            "ActionLabel=Open Settings\n"
+            "ActionLabel=Open Settings\n" +
+            "ActionLabel[es]=Abrir Configuración\n" +
+            "ActionLabel[it]=Apri Impostazioni\n"
     }
     if name == "90-help.slide" {
         return "[Slide]\n" +
             "Order=90\n" +
             "Title=Help\n" +
+            "Title[es]=Ayuda\n" +
+            "Title[it]=Aiuto\n" +
             "Body=Guides for the desktop and apps, and the manual of every command.\n" +
+            "Body[es]=Guías del escritorio y las aplicaciones, y el manual de cada comando.\n" +
+            "Body[it]=Guide del desktop e delle app, e il manuale di ogni comando.\n" +
             "Scene=help\n" +
             "Action=help:singularity\n" +
-            "ActionLabel=Open Help\n"
+            "ActionLabel=Open Help\n" +
+            "ActionLabel[es]=Abrir Ayuda\n" +
+            "ActionLabel[it]=Apri Aiuto\n"
     }
     if name == "99-done.slide" {
         return "[Slide]\n" +
             "Order=990\n" +
             "Title=Done\n" +
+            "Title[es]=Listo\n" +
+            "Title[it]=Fatto\n" +
             "Body=The launcher reopens this tour at any time.\n" +
+            "Body[es]=El lanzador vuelve a abrir este recorrido en cualquier momento.\n" +
+            "Body[it]=Il launcher riapre questo tour in ogni momento.\n" +
             "Scene=done\n"
     }
     ""
