@@ -13,7 +13,10 @@ fn sourcePath(relative String) String {
 fn testSlide(slides col.Vec<Slide>, position i32) Slide {
     var found Option<Slide> = .None
     slides.Visit(position, fn(slide Slide) void capture(&found) { found = .Some(slide.Clone()) })
-    found else { panic("missing slide") }
+    match found {
+        Some(slide): { slide.Clone() }
+        None: { panic("missing slide") }
+    }
 }
 
 test "a deck merges folders, hides slides and expands texts" {

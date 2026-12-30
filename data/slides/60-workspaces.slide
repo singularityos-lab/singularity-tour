@@ -1,5 +1,9 @@
 [Slide]
 Order=60
 Title=Workspaces
+Title[es]=Espacios de trabajo
+Title[it]=Spazi di lavoro
 Body=Super+W shows every workspace. Swipe sideways on the touchpad to switch.
+Body[es]=Super+W muestra todos los espacios de trabajo. Desliza de lado en el panel táctil para cambiar.
+Body[it]=Super+W mostra tutti gli spazi di lavoro. Scorri di lato sul touchpad per cambiare.
 Scene=workspaces

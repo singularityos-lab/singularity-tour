@@ -3,6 +3,7 @@ package main
 import reals
 import sinty
 import sinty.collections as col
+import sinty.i18n
 import sinty.numeric as math
 import sit
 import std.format
@@ -336,7 +337,7 @@ struct scenePainter {
             self.rgb(cr, 0xffffff, 0.8)
             cr.Fill()
         }
-        self.write(cr, "Sat 11:02", 630.0, 10.0, 8.5, 0xffffff, 0.95, true, false, true)
+        self.write(cr, Tr("Sat 11:02"), 630.0, 10.0, 8.5, 0xffffff, 0.95, true, false, true)
     }
 
     fn dock(&self, cr sit.Canvas) void {
@@ -597,7 +598,7 @@ struct scenePainter {
         self.rrect(cr, x + 10.0, y + 10.0, w - 20.0, 26.0, 8.0)
         self.rgb(cr, 0x2e323a, 1.0)
         cr.Fill()
-        self.write(cr, "add milk to my shopping list", x + 20.0, y + 23.0, 9.0, 0xffffff, 0.95, false, false, false)
+        self.write(cr, Tr("add milk to my shopping list"), x + 20.0, y + 23.0, 9.0, 0xffffff, 0.95, false, false, false)
         const t = 0.5 + 0.5 * math.Sin(self.phase * 2.0 * math.Pi())
         cr.Rectangle(x + 176.0, y + 16.0, 1.2, 14.0)
         self.setAccent(cr, t)
@@ -963,7 +964,7 @@ struct scenePainter {
         self.rrect(cr, cx - 44.0, cy - 19.0, 88.0, 30.0, 15.0)
         self.rgb(cr, 0xffffff, 0.08)
         cr.Fill()
-        self.write(cr, "AI off", cx, cy - 4.0, 11.0, 0xffffff, 0.85, true, true, false)
+        self.write(cr, Tr("AI off"), cx, cy - 4.0, 11.0, 0xffffff, 0.85, true, true, false)
         const kx = 470.0
         const ky = cy - 10.0
         cr.Arc(kx - 26.0, ky + 6.0, 22.0, 0.0, 2.0 * math.Pi())
@@ -974,7 +975,7 @@ struct scenePainter {
         cr.SetFillRule(.Winding)
         self.rgb(cr, 0x2a2c31, 1.0)
         cr.Fill()
-        self.write(cr, "Cloud", kx + 2.0, ky + 4.0, 10.0, 0xffffff, 0.5, true, true, false)
+        self.write(cr, Tr("Cloud"), kx + 2.0, ky + 4.0, 10.0, 0xffffff, 0.5, true, true, false)
         cr.SetDash([4.0, 6.0], 0.0)
         cr.MoveTo(cx + 76.0, cy - 4.0)
         cr.LineTo(330.0, cy - 4.0)
@@ -1000,7 +1001,7 @@ struct scenePainter {
         cr.SetLineWidth(2.5)
         cr.SetLineCap(.Round)
         cr.Stroke()
-        self.write(cr, "No model, no AI. Nothing leaves this computer.", sceneWidth() / 2.0, 320.0, 13.0, 0xffffff, 0.9, true, true, false)
+        self.write(cr, Tr("No model, no AI. Nothing leaves this computer."), sceneWidth() / 2.0, 320.0, 13.0, 0xffffff, 0.9, true, true, false)
     }
 
     fn aiDesk(&self, cr sit.Canvas) void {
@@ -1029,18 +1030,18 @@ struct scenePainter {
                 cr.Restore()
             }
             self.prompt(cr, "write a thank-you note to Anna", t, 300.0)
-            self.caption(cr, "Opens an app and writes", t)
+            self.caption(cr, Tr("Opens an app and writes"), t)
         }
         if shown.Index == 1 {
             self.desktop(cr, "Mail")
             self.mailProposal(cr, t)
-            self.caption(cr, "Tidies your mail, as a proposal", t)
+            self.caption(cr, Tr("Tidies your mail, as a proposal"), t)
         }
         if shown.Index == 2 {
             self.desktop(cr, "Settings")
             self.settingChange(cr, t)
             self.prompt(cr, "use the dark style", t, 300.0)
-            self.caption(cr, "Changes a setting for you", t)
+            self.caption(cr, Tr("Changes a setting for you"), t)
         }
     }
 
@@ -1082,18 +1083,18 @@ struct scenePainter {
         self.rrect(cr, cx, cy, 200.0, 150.0, 14.0)
         self.rgb(cr, 0x1f2229, 0.97)
         cr.Fill()
-        self.write(cr, "Proposal", cx + 16.0, cy + 22.0, 9.0, 0xffffff, 0.55, true, false, false)
-        self.write(cr, "Move 3 offers to Later", cx + 16.0, cy + 44.0, 11.0, 0xffffff, 0.95, true, false, false)
-        self.write(cr, "Nothing moves until you say so", cx + 16.0, cy + 64.0, 9.0, 0xffffff, 0.6, false, false, false)
+        self.write(cr, Tr("Proposal"), cx + 16.0, cy + 22.0, 9.0, 0xffffff, 0.55, true, false, false)
+        self.write(cr, Tr("Move 3 offers to Later"), cx + 16.0, cy + 44.0, 11.0, 0xffffff, 0.95, true, false, false)
+        self.write(cr, Tr("Nothing moves until you say so"), cx + 16.0, cy + 64.0, 9.0, 0xffffff, 0.6, false, false, false)
         const press = span(t, 0.6, 0.66) * (1.0 - span(t, 0.66, 0.72))
         self.rrect(cr, cx + 16.0, cy + 104.0, 78.0, 28.0, 14.0)
         self.setAccent(cr, 1.0 - 0.3 * press)
         cr.Fill()
-        self.write(cr, "Apply", cx + 55.0, cy + 118.0, 10.0, 0xffffff, 1.0, true, true, false)
+        self.write(cr, Tr("Apply"), cx + 55.0, cy + 118.0, 10.0, 0xffffff, 1.0, true, true, false)
         self.rrect(cr, cx + 104.0, cy + 104.0, 80.0, 28.0, 14.0)
         self.rgb(cr, 0xffffff, 0.12)
         cr.Fill()
-        self.write(cr, "Not now", cx + 144.0, cy + 118.0, 10.0, 0xffffff, 0.9, true, true, false)
+        self.write(cr, Tr("Not now"), cx + 144.0, cy + 118.0, 10.0, 0xffffff, 0.9, true, true, false)
         cr.PopGroupToSource()
         cr.PaintWithAlpha(card)
     }
@@ -1113,8 +1114,8 @@ struct scenePainter {
         cr.Fill()
         const fg u32 = 0xffffff if dark > 0.5 else 0x1d1f24
         const ink = 1.0 if dark > 0.5 else 0.0
-        self.write(cr, "Appearance", x + 24.0, y + 30.0, 13.0, fg, 0.9, true, false, false)
-        const rows = ["Dark Style", "Accent Color", "Wallpaper"]
+        self.write(cr, Tr("Appearance"), x + 24.0, y + 30.0, 13.0, fg, 0.9, true, false, false)
+        const rows = [Tr("Dark Style"), Tr("Accent Color"), Tr("Wallpaper")]
         for i in [0, 1, 2] {
             const ry = y + 54.0 + math.Real(i) * 44.0
             self.rrect(cr, x + 16.0, ry, w - 32.0, 36.0, 9.0)
@@ -1149,18 +1150,18 @@ struct scenePainter {
         const t = shown.Progress
         if shown.Index == 0 {
             self.twoScreens(cr, t)
-            self.caption(cr, "Moves windows between screens", t)
+            self.caption(cr, Tr("Moves windows between screens"), t)
         }
         if shown.Index == 1 {
             self.desktop(cr, "Photos")
             self.window(cr, 70.0, 50.0, 380.0, 250.0, "files")
             self.backgroundTask(cr, t)
-            self.caption(cr, "Keeps working in the background", t)
+            self.caption(cr, Tr("Keeps working in the background"), t)
         }
         if shown.Index == 2 {
             self.glowBackground(cr)
             self.phoneReply(cr, t)
-            self.caption(cr, "Answers you on your phone", t)
+            self.caption(cr, Tr("Answers you on your phone"), t)
         }
     }
 
@@ -1212,7 +1213,7 @@ struct scenePainter {
         self.setAccent(cr, 1.0)
         cr.Fill()
         const count = math.IntOf(reals.Whole(reals.Rounded(12.0 * p)))
-        const label = "Photos sorted into 4 albums" if count >= 12 else "Sorting photos, " + format.I32(count) + " of 12"
+        const label = Tr("Photos sorted into 4 albums") if count >= 12 else i18n.Fill1(Tr("Sorting photos, %s of 12"), format.I32(count))
         self.write(cr, label, x + 34.0, y + 22.0, 10.0, 0xffffff, 0.95, true, false, false)
         self.rrect(cr, x + 16.0, y + 44.0, w - 32.0, 8.0, 4.0)
         self.rgb(cr, 0xffffff, 0.12)
@@ -1236,7 +1237,7 @@ struct scenePainter {
         self.rrect(cr, lx - 16.0, ly + 125.0, 232.0, 10.0, 4.0)
         self.rgb(cr, 0xffffff, 0.3)
         cr.Fill()
-        self.write(cr, "Backup", lx + 100.0, ly + 50.0, 11.0, 0xffffff, 0.85, true, true, false)
+        self.write(cr, Tr("Backup"), lx + 100.0, ly + 50.0, 11.0, 0xffffff, 0.85, true, true, false)
         const p = span(t, 0.4, 0.6)
         self.rrect(cr, lx + 40.0, ly + 70.0, 120.0, 6.0, 3.0)
         self.rgb(cr, 0xffffff, 0.12)
@@ -1266,16 +1267,16 @@ struct scenePainter {
             self.rrect(cr, px + 36.0, py + 50.0, 102.0, 40.0, 12.0)
             self.setAccent(cr, q1)
             cr.Fill()
-            self.write(cr, "Is the backup", px + 46.0, py + 63.0, 9.0, 0xffffff, q1, false, false, false)
-            self.write(cr, "done yet?", px + 46.0, py + 77.0, 9.0, 0xffffff, q1, false, false, false)
+            self.write(cr, Tr("Is the backup"), px + 46.0, py + 63.0, 9.0, 0xffffff, q1, false, false, false)
+            self.write(cr, Tr("done yet?"), px + 46.0, py + 77.0, 9.0, 0xffffff, q1, false, false, false)
         }
         const q2 = span(t, 0.62, 0.7)
         if q2 > 0.0 {
             self.rrect(cr, px + 12.0, py + 102.0, 110.0, 40.0, 12.0)
             self.rgb(cr, 0x2e323a, q2)
             cr.Fill()
-            self.write(cr, "Yes, it finished", px + 22.0, py + 115.0, 9.0, 0xffffff, q2, false, false, false)
-            self.write(cr, "a minute ago.", px + 22.0, py + 129.0, 9.0, 0xffffff, q2, false, false, false)
+            self.write(cr, Tr("Yes, it finished"), px + 22.0, py + 115.0, 9.0, 0xffffff, q2, false, false, false)
+            self.write(cr, Tr("a minute ago."), px + 22.0, py + 129.0, 9.0, 0xffffff, q2, false, false, false)
             return
         }
         if t <= 0.2 return

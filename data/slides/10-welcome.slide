@@ -1,5 +1,9 @@
 [Slide]
 Order=10
 Title=Welcome to {product}
+Title[es]=Te damos la bienvenida a {product}
+Title[it]=Benvenuto in {product}
 Body=How the top bar, the launcher, the dock and the windows work.
+Body[es]=Cómo funcionan la barra superior, el lanzador, el dock y las ventanas.
+Body[it]=Come funzionano la barra in alto, il launcher, la dock e le finestre.
 Scene=welcome

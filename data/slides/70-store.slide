@@ -1,7 +1,13 @@
 [Slide]
 Order=70
 Title=Get More Apps
+Title[es]=Más aplicaciones
+Title[it]=Altre app
 Body=Each app lists its screenshots and requested permissions before you install it.
+Body[es]=De cada aplicación ves las capturas y los permisos que pide antes de instalarla.
+Body[it]=Di ogni app vedi immagini e permessi richiesti prima di installarla.
 Scene=store
 Action=app:dev.sinty.store
 ActionLabel=Open Store
+ActionLabel[es]=Abrir Store
+ActionLabel[it]=Apri Store

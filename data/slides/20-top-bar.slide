@@ -1,5 +1,9 @@
 [Slide]
 Order=20
 Title=The Top Bar
+Title[es]=La barra superior
+Title[it]=La barra in alto
 Body=Left: menus of the active app. Clock: calendar. Bell: notifications. Status icons: quick settings.
+Body[es]=A la izquierda: los menús de la aplicación activa. Reloj: calendario. Campana: notificaciones. Iconos de estado: ajustes rápidos.
+Body[it]=A sinistra: i menu dell'app attiva. Orologio: calendario. Campanella: notifiche. Icone di stato: impostazioni rapide.
 Scene=top-bar

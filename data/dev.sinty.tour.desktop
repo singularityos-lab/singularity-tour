@@ -1,6 +1,9 @@
 [Desktop Entry]
 Name=Tour
+Name[es]=Recorrido
 Comment=Desktop basics
+Comment[es]=Lo básico del escritorio
+Comment[it]=Le basi del desktop
 Exec=singularity-tour
 Icon=dev.sinty.tour
 Terminal=false
@@ -8,4 +11,6 @@ Type=Application
 Categories=Utility;
 X-Sinty-FormFactors=desktop;tablet;phone;tv
 Keywords=welcome;introduction;guide;tutorial;first;
+Keywords[es]=bienvenida;introducción;guía;tutorial;inicio;
+Keywords[it]=benvenuto;introduzione;guida;tutorial;inizio;
 StartupWMClass=dev.sinty.tour

@@ -1,5 +1,9 @@
 [Slide]
 Order=40
 Title=The Dock
+Title[es]=El dock
+Title[it]=La dock
 Body=Pinned and open apps. A dot marks running apps. Right-click to pin an app or open a new window.
+Body[es]=Aplicaciones fijadas y abiertas. Un punto marca las que están en ejecución. Clic derecho para fijar una aplicación o abrir una ventana nueva.
+Body[it]=App fissate e aperte. Un punto segna quelle in esecuzione. Clic destro per fissare un'app o aprire una nuova finestra.
 Scene=dock

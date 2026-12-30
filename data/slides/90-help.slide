@@ -1,7 +1,13 @@
 [Slide]
 Order=90
 Title=Help
+Title[es]=Ayuda
+Title[it]=Aiuto
 Body=Guides for the desktop and apps, and the manual of every command.
+Body[es]=Guías del escritorio y las aplicaciones, y el manual de cada comando.
+Body[it]=Guide del desktop e delle app, e il manuale di ogni comando.
 Scene=help
 Action=help:singularity
 ActionLabel=Open Help
+ActionLabel[es]=Abrir Ayuda
+ActionLabel[it]=Apri Aiuto

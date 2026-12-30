@@ -1,0 +1,310 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: singularity-tour\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, c-format
+msgid "%d of %d"
+msgstr "%d di %d"
+
+msgid "AI off"
+msgstr "AI spenta"
+
+msgid "API Key"
+msgstr "Chiave API"
+
+msgid "Accent Color"
+msgstr "Colore di risalto"
+
+msgid "Answers you on your phone"
+msgstr "Ti risponde sul telefono"
+
+msgid "Appearance"
+msgstr "Aspetto"
+
+msgid "Apply"
+msgstr "Applica"
+
+msgid "Arrange every window of the workspace in a grid."
+msgstr "Disponi in griglia tutte le finestre dello spazio di lavoro."
+
+msgid "Arrows"
+msgstr "Frecce"
+
+msgid "Ask First"
+msgstr "Chiedi prima"
+
+msgid "Automatic"
+msgstr "Automatico"
+
+msgid "Backup"
+msgstr "Backup"
+
+msgid "Behaviour"
+msgstr "Comportamento"
+
+msgid "Built-in model"
+msgstr "Modello integrato"
+
+msgid "Changes a setting for you"
+msgstr "Cambia un'impostazione per te"
+
+msgid "Check"
+msgstr "Controlla"
+
+msgid "Check the Model"
+msgstr "Verifica modello"
+
+msgid "Claude API"
+msgstr "API Claude"
+
+msgid "Claude Code"
+msgstr "Claude Code"
+
+msgid "Claude Code uses your own login. Sign in once in its program."
+msgstr "Claude Code usa il tuo accesso. Accedi una volta nel suo programma."
+
+msgid "Click the clock in the top bar to open the calendar."
+msgstr "Fai clic sull'orologio nella barra superiore per aprire il calendario."
+
+msgid "Close"
+msgstr "Chiudi"
+
+msgid "Close Window"
+msgstr "Chiudi finestra"
+
+msgid "Cloud"
+msgstr "Cloud"
+
+msgid "Codex"
+msgstr "Codex"
+
+msgid "Codex uses your own login. Sign in once in its program."
+msgstr "Codex usa il tuo accesso. Accedi una volta nel suo programma."
+
+msgid "Dark Style"
+msgstr "Stile scuro"
+
+msgid "Done"
+msgstr "Fatto"
+
+msgid "Edit"
+msgstr "Modifica"
+
+#, c-format
+msgid "Failed: %s"
+msgstr "Non riuscito: %s"
+
+msgid "Failed: no reply"
+msgstr "Non riuscito: nessuna risposta"
+
+msgid "File"
+msgstr "File"
+
+msgid "Go"
+msgstr "Vai"
+
+msgid "Is the backup"
+msgstr "Il backup è"
+
+msgid "Keeps working in the background"
+msgstr "Continua a lavorare in background"
+
+msgid "Listen while Super+Shift+A is held"
+msgstr "Ascolta finché tieni premuto Super+Maiusc+A"
+
+msgid "Mode"
+msgstr "Modalità"
+
+msgid "Model"
+msgstr "Modello"
+
+msgid "Model Name"
+msgstr "Nome del modello"
+
+msgid "Move 3 offers to Later"
+msgstr "Sposta 3 offerte in Più tardi"
+
+msgid "Moves windows between screens"
+msgstr "Sposta finestre tra gli schermi"
+
+msgid "Next"
+msgstr "Successivo"
+
+msgid "Next Slide"
+msgstr "Diapositiva successiva"
+
+msgid "No model, no AI. Nothing leaves this computer."
+msgstr "Nessun modello, nessuna AI. Niente lascia questo computer."
+
+msgid "No reply after two minutes"
+msgstr "Nessuna risposta dopo due minuti"
+
+msgid "No tour on this system."
+msgstr "Nessun tour su questo sistema."
+
+msgid "Not now"
+msgstr "Non ora"
+
+msgid "Nothing leaves this computer until you choose a model. This Computer runs locally."
+msgstr "Niente lascia questo computer finché non scegli un modello. Questo computer lavora in locale."
+
+msgid "Nothing moves until you say so"
+msgstr "Niente si sposta finché non lo dici tu"
+
+msgid "Ollama Cloud"
+msgstr "Ollama Cloud"
+
+msgid "Open"
+msgstr "Apri"
+
+msgid "Open Help"
+msgstr "Apri Aiuto"
+
+#, c-format
+msgid "Open a terminal and run %s once"
+msgstr "Apri un terminale ed esegui %s una volta"
+
+msgid "Open in the Tour"
+msgstr "Apri nel Tour"
+
+msgid "Open the command palette to run any command."
+msgstr "Apri la tavolozza dei comandi per eseguire qualsiasi comando."
+
+msgid "Open the launcher and type the name of an app, a file or a setting."
+msgstr "Apri il launcher e scrivi il nome di un'app, di un file o di un'impostazione."
+
+msgid "Open the tour at a slide"
+msgstr "Apri il tour da una diapositiva"
+
+msgid "Opens an app and writes"
+msgstr "Apre un'app e scrive"
+
+msgid "Paste the API key first"
+msgstr "Incolla prima la chiave API"
+
+msgid "Photos sorted into 4 albums"
+msgstr "Foto ordinate in 4 album"
+
+msgid "Plan"
+msgstr "Piano"
+
+msgid "Plan only reads and suggests. Ask First asks before lasting changes. Automatic asks only before what cannot be undone."
+msgstr "Piano legge e suggerisce soltanto. Chiedi prima chiede prima delle modifiche permanenti. Automatico chiede solo prima di ciò che non si può annullare."
+
+msgid "Previous Slide"
+msgstr "Diapositiva precedente"
+
+msgid "Proposal"
+msgstr "Proposta"
+
+msgid "Provider"
+msgstr "Fornitore"
+
+msgid "Quit"
+msgstr "Esci"
+
+msgid "Right-click an app in the dock to keep it there or open a new window."
+msgstr "Fai clic destro su un'app nella dock per mantenerla lì o aprire una nuova finestra."
+
+msgid "SLIDE"
+msgstr "DIAPOSITIVA"
+
+msgid "Sat 11:02"
+msgstr "Sab 11:02"
+
+msgid "See every workspace at once."
+msgstr "Vedi tutti gli spazi di lavoro insieme."
+
+msgid "Sends one short request"
+msgstr "Invia una breve richiesta"
+
+msgid "Settings"
+msgstr "Impostazioni"
+
+msgid "Shortcuts"
+msgstr "Scorciatoie"
+
+msgid "Show the desktop."
+msgstr "Mostra la scrivania."
+
+msgid "Sign In"
+msgstr "Accedi"
+
+msgid "Skip"
+msgstr "Salta"
+
+msgid "Snap a window to half of the screen with Super and the arrow keys."
+msgstr "Affianca una finestra a metà schermo con Super e i tasti freccia."
+
+#, c-format
+msgid "Sorting photos, %s of 12"
+msgstr "Ordinamento foto, %s di 12"
+
+msgid "Start the Tour"
+msgstr "Inizia il tour"
+
+msgid "Super"
+msgstr "Super"
+
+msgid "Super+A to type, Super+Shift+A to talk"
+msgstr "Super+A per scrivere, Super+Maiusc+A per parlare"
+
+msgid "Swipe sideways on the touchpad to move between workspaces."
+msgstr "Scorri di lato sul touchpad per passare da uno spazio di lavoro all'altro."
+
+msgid "Tab"
+msgstr "Scheda"
+
+msgid "Tasks continue while you use other apps. Irreversible actions still ask first."
+msgstr "Le attività continuano mentre usi altre app. Le azioni irreversibili chiedono comunque prima."
+
+msgid "The keyring rejected the key"
+msgstr "Il portachiavi ha rifiutato la chiave"
+
+msgid "This Computer"
+msgstr "Questo computer"
+
+msgid "Tidies your mail, as a proposal"
+msgstr "Riordina la posta, come proposta"
+
+msgid "Tip of the Day"
+msgstr "Consiglio del giorno"
+
+msgid "Tour"
+msgstr "Tour"
+
+msgid "Voice"
+msgstr "Voce"
+
+msgid "Waiting for a reply"
+msgstr "In attesa di una risposta"
+
+msgid "Wallpaper"
+msgstr "Sfondo"
+
+msgid "Work in the Background"
+msgstr "Lavora in background"
+
+msgid "Works"
+msgstr "Funziona"
+
+#, c-format
+msgid "Works, but couldn't save the settings: %s"
+msgstr "Funziona, ma le impostazioni non sono state salvate: %s"
+
+msgid "Yes, it finished"
+msgstr "Sì, è finito"
+
+msgid "a minute ago."
+msgstr "un minuto fa."
+
+msgid "add milk to my shopping list"
+msgstr "aggiungi il latte alla lista della spesa"
+
+msgid "done yet?"
+msgstr "già finito?"

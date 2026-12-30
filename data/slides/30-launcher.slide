@@ -1,5 +1,9 @@
 [Slide]
 Order=30
 Title=Find Anything
+Title[es]=Encuentra cualquier cosa
+Title[it]=Trova qualsiasi cosa
 Body=Super opens the launcher. Type the name of an app, file or setting; Enter opens the first result.
+Body[es]=Super abre el lanzador. Escribe el nombre de una aplicación, un archivo o un ajuste; Intro abre el primer resultado.
+Body[it]=Super apre il launcher. Scrivi il nome di un'app, di un file o di un'impostazione; Invio apre il primo risultato.
 Scene=launcher

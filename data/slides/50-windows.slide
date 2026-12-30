@@ -1,5 +1,9 @@
 [Slide]
 Order=50
 Title=Arrange Your Windows
+Title[es]=Organiza tus ventanas
+Title[it]=Disponi le finestre
 Body=Super+arrow keys snap a window to half the screen. Super+R tiles every window of the workspace.
+Body[es]=Super+flechas ajusta una ventana a media pantalla. Super+R coloca en mosaico todas las ventanas del espacio de trabajo.
+Body[it]=Super+frecce aggancia una finestra a metà schermo. Super+R affianca tutte le finestre dello spazio di lavoro.
 Scene=windows

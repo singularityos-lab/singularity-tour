@@ -1,5 +1,9 @@
 [Slide]
 Order=990
 Title=Done
+Title[es]=Listo
+Title[it]=Fatto
 Body=The launcher reopens this tour at any time.
+Body[es]=El lanzador vuelve a abrir este recorrido en cualquier momento.
+Body[it]=Il launcher riapre questo tour in ogni momento.
 Scene=done

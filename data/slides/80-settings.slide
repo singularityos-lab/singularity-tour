@@ -1,7 +1,13 @@
 [Slide]
 Order=80
 Title=Appearance
+Title[es]=Apariencia
+Title[it]=Aspetto
 Body=Wallpaper, accent color, light or dark style, dock and top bar.
+Body[es]=Fondo, color de énfasis, estilo claro u oscuro, dock y barra superior.
+Body[it]=Sfondo, colore di risalto, stile chiaro o scuro, dock e barra in alto.
 Scene=settings
 Action=settings:desktop
 ActionLabel=Open Settings
+ActionLabel[es]=Abrir Configuración
+ActionLabel[it]=Apri Impostazioni
